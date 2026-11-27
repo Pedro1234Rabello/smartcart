@@ -95,7 +95,7 @@ class _RegisterPageState extends State<RegisterPage> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 _welcomePanel(),
-                                const SizedBox(height: 24),
+                                const SizedBox(height: 1),
                                 _registerCard(isLoading),
                               ],
                             ),
@@ -120,32 +120,22 @@ class _RegisterPageState extends State<RegisterPage> {
           const Icon(
             Icons.shopping_bag_outlined,
             color: Colors.white,
-            size: 85,
+            size: 75,
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: 4),
           const Text(
             "Crie sua conta!",
             style: TextStyle(
               color: Colors.white,
-              fontSize: 34,
+              fontSize: 24,
               fontWeight: FontWeight.bold,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 2),
           const Text(
             "Comece a organizar suas compras "
             "com o Smartcart.",
-            style: TextStyle(color: Colors.white, fontSize: 16, height: 1.5),
-          ),
-          const SizedBox(height: 30),
-          const Text(
-            "SMARTCART",
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 15,
-              letterSpacing: 3,
-              fontWeight: FontWeight.bold,
-            ),
+            style: TextStyle(color: Colors.white, fontSize: 12, height: 1.2),
           ),
         ],
       ),
@@ -154,7 +144,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
   Widget _registerCard(bool isLoading) {
     return Container(
-      padding: const EdgeInsets.all(36),
+      padding: const EdgeInsets.all(30),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
@@ -176,18 +166,18 @@ class _RegisterPageState extends State<RegisterPage> {
               "Criar conta",
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 30,
+                fontSize: 25,
                 fontWeight: FontWeight.bold,
                 color: Color(0xFF202B25),
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 2),
             const Text(
               "Preencha os dados para começar",
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 15, color: Color(0xFF758078)),
+              style: TextStyle(fontSize: 13, color: Color(0xFF758078)),
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 9),
 
             _field(
               label: "Nome completo",
@@ -202,7 +192,7 @@ class _RegisterPageState extends State<RegisterPage> {
               },
             ),
 
-            const SizedBox(height: 18),
+            const SizedBox(height: 7),
 
             _field(
               label: "E-mail",
@@ -220,7 +210,7 @@ class _RegisterPageState extends State<RegisterPage> {
               },
             ),
 
-            const SizedBox(height: 18),
+            const SizedBox(height: 7),
 
             _field(
               label: "Senha",
@@ -248,7 +238,7 @@ class _RegisterPageState extends State<RegisterPage> {
               },
             ),
 
-            const SizedBox(height: 18),
+            const SizedBox(height: 7),
 
             _field(
               label: "Confirmar senha",
@@ -276,10 +266,10 @@ class _RegisterPageState extends State<RegisterPage> {
               },
             ),
 
-            const SizedBox(height: 28),
+            const SizedBox(height: 18),
 
             SizedBox(
-              height: 52,
+              height: 53,
               child: ElevatedButton(
                 onPressed: isLoading ? null : _register,
                 style: ElevatedButton.styleFrom(
@@ -301,7 +291,7 @@ class _RegisterPageState extends State<RegisterPage> {
               ),
             ),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 8),
 
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -309,7 +299,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 const Flexible(
                   child: Text(
                     "Já tem uma conta?",
-                    style: TextStyle(color: Color(0xFF758078)),
+                    style: TextStyle(color: Color(0xFF758078), fontSize: 12),
                   ),
                 ),
                 TextButton(
@@ -319,6 +309,7 @@ class _RegisterPageState extends State<RegisterPage> {
                     style: TextStyle(
                       color: Color(0xFF168653),
                       fontWeight: FontWeight.bold,
+                      fontSize: 12,
                     ),
                   ),
                 ),
@@ -350,7 +341,7 @@ class _RegisterPageState extends State<RegisterPage> {
             color: Color(0xFF202B25),
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 3),
         TextFormField(
           controller: controller,
           keyboardType: keyboardType,

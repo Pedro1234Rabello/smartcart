@@ -142,32 +142,22 @@ class _LoginPageState extends State<LoginPage> {
           const Icon(
             Icons.shopping_bag_outlined,
             color: Colors.white,
-            size: 85,
+            size: 75,
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: 9),
           const Text(
             "Bem-vindo ao Smartcart",
             style: TextStyle(
               color: Colors.white,
-              fontSize: 34,
+              fontSize: 30,
               fontWeight: FontWeight.bold,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           const Text(
             "Organize suas compras e acompanhe "
             "seus gastos de maneira simples.",
-            style: TextStyle(color: Colors.white, fontSize: 16, height: 1.5),
-          ),
-          const SizedBox(height: 30),
-          const Text(
-            "SMARTCART",
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 15,
-              letterSpacing: 3,
-              fontWeight: FontWeight.bold,
-            ),
+            style: TextStyle(color: Colors.white, fontSize: 13, height: 1.2),
           ),
         ],
       ),
@@ -176,10 +166,10 @@ class _LoginPageState extends State<LoginPage> {
 
   Widget _loginCard(bool isLoading) {
     return Container(
-      padding: const EdgeInsets.all(36),
+      padding: const EdgeInsets.all(27),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(23),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.10),
@@ -198,18 +188,18 @@ class _LoginPageState extends State<LoginPage> {
               "Entrar",
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 30,
+                fontSize: 25,
                 fontWeight: FontWeight.bold,
                 color: Color(0xFF202B25),
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 9),
             const Text(
               "Entre para continuar",
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 15, color: Color(0xFF758078)),
             ),
-            const SizedBox(height: 35),
+            const SizedBox(height: 19),
 
             const Text(
               "E-mail",
@@ -218,7 +208,7 @@ class _LoginPageState extends State<LoginPage> {
                 color: Color(0xFF202B25),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 7),
             TextFormField(
               controller: _emailController,
               keyboardType: TextInputType.emailAddress,
@@ -239,7 +229,7 @@ class _LoginPageState extends State<LoginPage> {
                 return null;
               },
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 15),
 
             const Text(
               "Senha",
@@ -248,7 +238,7 @@ class _LoginPageState extends State<LoginPage> {
                 color: Color(0xFF202B25),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 7),
             TextFormField(
               controller: _passwordController,
               obscureText: _obscurePassword,
@@ -278,7 +268,7 @@ class _LoginPageState extends State<LoginPage> {
                 return null;
               },
             ),
-            const SizedBox(height: 30),
+            const SizedBox(height: 25),
 
             SizedBox(
               height: 52,
@@ -304,12 +294,12 @@ class _LoginPageState extends State<LoginPage> {
                         "CONTINUAR",
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          letterSpacing: 1,
+                          letterSpacing: 1.2,
                         ),
                       ),
               ),
             ),
-            const SizedBox(height: 25),
+            const SizedBox(height: 17),
 
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -317,7 +307,7 @@ class _LoginPageState extends State<LoginPage> {
                 const Flexible(
                   child: Text(
                     "Não tem uma conta? ",
-                    style: TextStyle(color: Color(0xFF758078)),
+                    style: TextStyle(color: Color(0xFF758078), fontSize: 12),
                   ),
                 ),
                 TextButton(
@@ -329,6 +319,7 @@ class _LoginPageState extends State<LoginPage> {
                     style: TextStyle(
                       color: Color(0xFF168653),
                       fontWeight: FontWeight.bold,
+                      fontSize: 12,
                     ),
                   ),
                 ),
