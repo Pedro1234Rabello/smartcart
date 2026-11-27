@@ -1,0 +1,161 @@
+import "dart:async";
+
+import "package:bloc/bloc.dart";
+import "package:firebase_auth/firebase_auth.dart";
+
+import "../../domain/repositories/auth_repository.dart";
+import "auth_event.dart";
+import "auth_state.dart";
+
+class AuthBloc extends Bloc<AuthEvent, AuthState> {
+  final AuthRepository _authRepository;
+
+  StreamSubscription? _authSubscription;
+
+  AuthBloc({required AuthRepository authRepository})
+    : _authRepository = authRepository,
+      super(const AuthState()) {
+    on<AuthStarted>(_onAuthStarted);
+    on<AuthLoginRequested>(_onLoginRequested);
+    on<AuthRegisterRequested>(_onRegisterRequested);
+    on<AuthLogoutRequested>(_onLogoutRequested);
+    on<AuthStatusChanged>(_onAuthStatusChanged);
+  }
+
+  void _onAuthStarted(AuthStarted event, Emitter<AuthState> emit) {
+    emit(const AuthState(status: AuthStatus.loading));
+
+    _authSubscription?.cancel();
+
+    _authSubscription = _authRepository.authStateChanges.listen(
+      (user) {
+        add(AuthStatusChanged(user));
+      },
+      onError: (error) {
+        add(AuthStatusChanged(_authRepository.currentUser));
+      },
+    );
+  }
+
+  void _onAuthStatusChanged(AuthStatusChanged event, Emitter<AuthState> emit) {
+    if (event.user == null) {
+      emit(const AuthState(status: AuthStatus.unauthenticated));
+    } else {
+      emit(AuthState(status: AuthStatus.authenticated, user: event.user));
+    }
+  }
+
+  Future<void> _onLoginRequested(
+    AuthLoginRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    emit(const AuthState(status: AuthStatus.loading));
+
+    try {
+      await _authRepository.signIn(
+        email: event.email,
+        password: event.password,
+      );
+
+      // O estado será atualizado pelo authStateChanges.
+    } on FirebaseAuthException catch (error) {
+      emit(
+        AuthState(
+          status: AuthStatus.failure,
+          errorMessage: _getErrorMessage(error.code),
+        ),
+      );
+    } catch (_) {
+      emit(
+        const AuthState(
+          status: AuthStatus.failure,
+          errorMessage: "Não foi possível realizar o login.",
+        ),
+      );
+    }
+  }
+
+  Future<void> _onRegisterRequested(
+    AuthRegisterRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    emit(const AuthState(status: AuthStatus.loading));
+
+    try {
+      await _authRepository.register(
+        name: event.name,
+        email: event.email,
+        password: event.password,
+      );
+
+      // O estado será atualizado pelo authStateChanges.
+    } on FirebaseAuthException catch (error) {
+      emit(
+        AuthState(
+          status: AuthStatus.failure,
+          errorMessage: _getErrorMessage(error.code),
+        ),
+      );
+    } catch (_) {
+      emit(
+        const AuthState(
+          status: AuthStatus.failure,
+          errorMessage: "Não foi possível criar sua conta.",
+        ),
+      );
+    }
+  }
+
+  Future<void> _onLogoutRequested(
+    AuthLogoutRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    emit(const AuthState(status: AuthStatus.loading));
+
+    try {
+      await _authRepository.signOut();
+    } catch (_) {
+      emit(
+        const AuthState(
+          status: AuthStatus.failure,
+          errorMessage: "Não foi possível sair da conta.",
+        ),
+      );
+    }
+  }
+
+  String _getErrorMessage(String code) {
+    switch (code) {
+      case "invalid-email":
+        return "O endereço de e-mail é inválido.";
+
+      case "user-not-found":
+      case "invalid-credential":
+        return "E-mail ou senha incorretos.";
+
+      case "wrong-password":
+        return "Senha incorreta.";
+
+      case "email-already-in-use":
+        return "Este e-mail já está cadastrado.";
+
+      case "weak-password":
+        return "A senha precisa ser mais forte.";
+
+      case "too-many-requests":
+        return "Muitas tentativas. Tente novamente mais tarde.";
+
+      case "network-request-failed":
+        return "Verifique sua conexão com a internet.";
+
+      default:
+        return "Ocorreu um erro na autenticação.";
+    }
+  }
+
+  @override
+  Future<void> close() async {
+    await _authSubscription?.cancel();
+    await super.close();
+  }
+}

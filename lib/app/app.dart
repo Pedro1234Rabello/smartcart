@@ -1,5 +1,13 @@
 import "package:flutter/material.dart";
+import "package:flutter_bloc/flutter_bloc.dart";
 
+import "../features/auth/data/repositories/auth_repository_impl.dart";
+import "../features/auth/domain/repositories/auth_repository.dart";
+import "../features/auth/presentation/bloc/auth_bloc.dart";
+import "../features/auth/presentation/bloc/auth_event.dart";
+import "../features/auth/presentation/bloc/auth_state.dart";
+import "../features/auth/presentation/pages/login_page.dart";
+import "../features/auth/presentation/pages/register_page.dart";
 import "../features/dashboard/presentation/pages/dashboard_page.dart";
 import "theme/app_theme.dart";
 
@@ -8,13 +16,48 @@ class SmartcartApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: "Smartcart",
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.system,
-      home: const MainNavigation(),
+    return RepositoryProvider<AuthRepository>(
+      create: (_) => AuthRepositoryImpl(),
+      child: BlocProvider(
+        create: (context) =>
+            AuthBloc(authRepository: context.read<AuthRepository>())
+              ..add(AuthStarted()),
+        child: MaterialApp(
+          title: "Smartcart",
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: ThemeMode.system,
+          routes: {"/register": (_) => const RegisterPage()},
+          home: const AuthGate(),
+        ),
+      ),
+    );
+  }
+}
+
+class AuthGate extends StatelessWidget {
+  const AuthGate({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<AuthBloc, AuthState>(
+      builder: (context, state) {
+        switch (state.status) {
+          case AuthStatus.initial:
+          case AuthStatus.loading:
+            return const Scaffold(
+              body: Center(child: CircularProgressIndicator()),
+            );
+
+          case AuthStatus.authenticated:
+            return const MainNavigation();
+
+          case AuthStatus.unauthenticated:
+          case AuthStatus.failure:
+            return const LoginPage();
+        }
+      },
     );
   }
 }
