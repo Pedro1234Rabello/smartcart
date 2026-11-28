@@ -10,6 +10,7 @@ import "../features/auth/presentation/pages/login_page.dart";
 import "../features/auth/presentation/pages/register_page.dart";
 import "../features/dashboard/presentation/pages/dashboard_page.dart";
 import "theme/app_theme.dart";
+import "../features/settings/presentation/pages/profile_page.dart";
 
 class SmartcartApp extends StatelessWidget {
   const SmartcartApp({super.key});
@@ -77,7 +78,7 @@ class _MainNavigationState extends State<MainNavigation> {
     PlaceholderPage(title: "Listas"),
     PlaceholderPage(title: "Produtos"),
     PlaceholderPage(title: "Histórico"),
-    PlaceholderPage(title: "Perfil"),
+    ProfilePage(),
   ];
 
   final List<NavigationDestination> destinations = const [
