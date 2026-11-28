@@ -52,12 +52,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     emit(const AuthState(status: AuthStatus.loading));
 
     try {
-      await _authRepository.signIn(
+      final user = await _authRepository.signIn(
         email: event.email,
         password: event.password,
       );
 
-      // O estado será atualizado pelo authStateChanges.
+      emit(AuthState(status: AuthStatus.authenticated, user: user));
     } on FirebaseAuthException catch (error) {
       emit(
         AuthState(
@@ -82,13 +82,15 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     emit(const AuthState(status: AuthStatus.loading));
 
     try {
-      await _authRepository.register(
+      final user = await _authRepository.register(
         name: event.name,
         email: event.email,
         password: event.password,
+        photoBytes: event.photoBytes,
+        photoContentType: event.photoContentType,
       );
 
-      // O estado será atualizado pelo authStateChanges.
+      emit(AuthState(status: AuthStatus.authenticated, user: user));
     } on FirebaseAuthException catch (error) {
       emit(
         AuthState(
@@ -96,11 +98,11 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           errorMessage: _getErrorMessage(error.code),
         ),
       );
-    } catch (_) {
+    } catch (error) {
       emit(
-        const AuthState(
+        AuthState(
           status: AuthStatus.failure,
-          errorMessage: "Não foi possível criar sua conta.",
+          errorMessage: "Não foi possível criar sua conta. Verifique sua conexão e tente novamente.",
         ),
       );
     }

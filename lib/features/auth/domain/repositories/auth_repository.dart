@@ -1,3 +1,5 @@
+import "dart:typed_data";
+
 import "../entities/auth_user.dart";
 
 abstract class AuthRepository {
@@ -11,6 +13,8 @@ abstract class AuthRepository {
     required String name,
     required String email,
     required String password,
+    Uint8List? photoBytes,
+    String? photoContentType,
   });
 
   Future<void> signOut();

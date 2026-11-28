@@ -1,19 +1,27 @@
+import "dart:typed_data";
+
 import "package:firebase_auth/firebase_auth.dart" as firebase;
 
+import "../../../../core/services/cloudinary_service.dart";
 import "../../domain/entities/auth_user.dart";
 import "../../domain/repositories/auth_repository.dart";
 
 class AuthRepositoryImpl implements AuthRepository {
   final firebase.FirebaseAuth _firebaseAuth;
+  final CloudinaryService _cloudinaryService;
 
-  AuthRepositoryImpl({firebase.FirebaseAuth? firebaseAuth})
-    : _firebaseAuth = firebaseAuth ?? firebase.FirebaseAuth.instance;
+  AuthRepositoryImpl({
+    firebase.FirebaseAuth? firebaseAuth,
+    CloudinaryService? cloudinaryService,
+  }) : _firebaseAuth = firebaseAuth ?? firebase.FirebaseAuth.instance,
+       _cloudinaryService = cloudinaryService ?? CloudinaryService();
 
   AuthUser _mapUser(firebase.User user) {
     return AuthUser(
       uid: user.uid,
       name: user.displayName ?? "",
       email: user.email ?? "",
+      photoUrl: user.photoURL,
     );
   }
 
@@ -48,10 +56,12 @@ class AuthRepositoryImpl implements AuthRepository {
     final user = credential.user;
 
     if (user == null) {
-      throw Exception("Não foi possível realizar o login.");
+      throw Exception("Não foi possível entrar na conta.");
     }
 
-    return _mapUser(user);
+    await user.reload();
+
+    return _mapUser(_firebaseAuth.currentUser ?? user);
   }
 
   @override
@@ -59,6 +69,8 @@ class AuthRepositoryImpl implements AuthRepository {
     required String name,
     required String email,
     required String password,
+    Uint8List? photoBytes,
+    String? photoContentType,
   }) async {
     final credential = await _firebaseAuth.createUserWithEmailAndPassword(
       email: email.trim(),
@@ -73,10 +85,26 @@ class AuthRepositoryImpl implements AuthRepository {
 
     await user.updateDisplayName(name.trim());
 
+    String? photoUrl;
+
+    if (photoBytes != null) {
+      photoUrl = await _cloudinaryService.uploadProfileImage(
+        imageBytes: photoBytes,
+        contentType: photoContentType ?? "image/jpeg",
+      );
+
+      await user.updatePhotoURL(photoUrl);
+    }
+
+    await user.reload();
+
+    final updatedUser = _firebaseAuth.currentUser ?? user;
+
     return AuthUser(
-      uid: user.uid,
-      name: name.trim(),
-      email: user.email ?? email.trim(),
+      uid: updatedUser.uid,
+      name: updatedUser.displayName ?? name.trim(),
+      email: updatedUser.email ?? email.trim(),
+      photoUrl: updatedUser.photoURL ?? photoUrl,
     );
   }
 

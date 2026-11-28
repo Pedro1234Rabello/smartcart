@@ -1,3 +1,5 @@
+import "dart:typed_data";
+
 import "package:equatable/equatable.dart";
 
 import "../../domain/entities/auth_user.dart";
@@ -27,15 +29,25 @@ class AuthRegisterRequested extends AuthEvent {
   final String name;
   final String email;
   final String password;
+  final Uint8List? photoBytes;
+  final String? photoContentType;
 
   const AuthRegisterRequested({
     required this.name,
     required this.email,
     required this.password,
+    this.photoBytes,
+    this.photoContentType,
   });
 
   @override
-  List<Object?> get props => [name, email, password];
+  List<Object?> get props => [
+    name,
+    email,
+    password,
+    photoBytes,
+    photoContentType,
+  ];
 }
 
 class AuthLogoutRequested extends AuthEvent {
@@ -48,5 +60,5 @@ class AuthStatusChanged extends AuthEvent {
   const AuthStatusChanged(this.user);
 
   @override
-  List<Object?> get props => [user?.uid];
+  List<Object?> get props => [user?.uid, user?.photoUrl];
 }
