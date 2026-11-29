@@ -9,8 +9,8 @@ import "../features/auth/presentation/bloc/auth_state.dart";
 import "../features/auth/presentation/pages/login_page.dart";
 import "../features/auth/presentation/pages/register_page.dart";
 import "../features/dashboard/presentation/pages/dashboard_page.dart";
-import "theme/app_theme.dart";
 import "../features/settings/presentation/pages/profile_page.dart";
+import "theme/app_theme.dart";
 
 class SmartcartApp extends StatelessWidget {
   const SmartcartApp({super.key});
@@ -81,72 +81,108 @@ class _MainNavigationState extends State<MainNavigation> {
     ProfilePage(),
   ];
 
-  final List<NavigationDestination> destinations = const [
-    NavigationDestination(
-      icon: Icon(Icons.home_outlined),
-      selectedIcon: Icon(Icons.home),
-      label: "Início",
-    ),
-    NavigationDestination(
-      icon: Icon(Icons.shopping_cart_outlined),
-      selectedIcon: Icon(Icons.shopping_cart),
-      label: "Listas",
-    ),
-    NavigationDestination(
-      icon: Icon(Icons.inventory_2_outlined),
-      selectedIcon: Icon(Icons.inventory_2),
-      label: "Produtos",
-    ),
-    NavigationDestination(icon: Icon(Icons.history), label: "Histórico"),
-    NavigationDestination(
-      icon: Icon(Icons.person_outline),
-      selectedIcon: Icon(Icons.person),
-      label: "Perfil",
-    ),
-  ];
-
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth >= 800) {
-          return Scaffold(
-            body: Row(
-              children: [
-                NavigationRail(
-                  selectedIndex: selectedIndex,
-                  onDestinationSelected: (index) {
-                    setState(() {
-                      selectedIndex = index;
-                    });
-                  },
-                  labelType: NavigationRailLabelType.all,
-                  destinations: destinations.map((item) {
-                    return NavigationRailDestination(
-                      icon: item.icon,
-                      selectedIcon: item.selectedIcon ?? item.icon,
-                      label: Text(item.label),
-                    );
-                  }).toList(),
-                ),
-                const VerticalDivider(width: 1),
-                Expanded(child: pages[selectedIndex]),
-              ],
+    return BlocBuilder<AuthBloc, AuthState>(
+      builder: (context, authState) {
+        final photoUrl = authState.user?.photoUrl;
+
+        Widget fotoPerfil({double size = 24}) {
+          return Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: Theme.of(context).colorScheme.primary,
+                width: selectedIndex == 4 ? 2 : 1,
+              ),
+            ),
+            child: ClipOval(
+              child: photoUrl != null && photoUrl.isNotEmpty
+                  ? Image.network(
+                      photoUrl,
+                      width: size,
+                      height: size,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Icon(Icons.person, size: size * 0.75);
+                      },
+                    )
+                  : Icon(Icons.person_outline, size: size * 0.75),
             ),
           );
         }
 
-        return Scaffold(
-          body: pages[selectedIndex],
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: selectedIndex,
-            onDestinationSelected: (index) {
-              setState(() {
-                selectedIndex = index;
-              });
-            },
-            destinations: destinations,
+        final destinations = [
+          const NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: "Início",
           ),
+          const NavigationDestination(
+            icon: Icon(Icons.shopping_cart_outlined),
+            selectedIcon: Icon(Icons.shopping_cart),
+            label: "Listas",
+          ),
+          const NavigationDestination(
+            icon: Icon(Icons.inventory_2_outlined),
+            selectedIcon: Icon(Icons.inventory_2),
+            label: "Produtos",
+          ),
+          const NavigationDestination(
+            icon: Icon(Icons.history),
+            label: "Histórico",
+          ),
+          NavigationDestination(
+            icon: fotoPerfil(),
+            selectedIcon: fotoPerfil(),
+            label: "Perfil",
+          ),
+        ];
+
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth >= 800) {
+              return Scaffold(
+                body: Row(
+                  children: [
+                    NavigationRail(
+                      selectedIndex: selectedIndex,
+                      onDestinationSelected: (index) {
+                        setState(() {
+                          selectedIndex = index;
+                        });
+                      },
+                      labelType: NavigationRailLabelType.all,
+                      destinations: destinations.map((item) {
+                        return NavigationRailDestination(
+                          icon: item.icon,
+                          selectedIcon: item.selectedIcon ?? item.icon,
+                          label: Text(item.label),
+                        );
+                      }).toList(),
+                    ),
+                    const VerticalDivider(width: 1),
+                    Expanded(child: pages[selectedIndex]),
+                  ],
+                ),
+              );
+            }
+
+            return Scaffold(
+              body: pages[selectedIndex],
+              bottomNavigationBar: NavigationBar(
+                selectedIndex: selectedIndex,
+                onDestinationSelected: (index) {
+                  setState(() {
+                    selectedIndex = index;
+                  });
+                },
+                destinations: destinations,
+              ),
+            );
+          },
         );
       },
     );
