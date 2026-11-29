@@ -1,6 +1,7 @@
 import "package:flutter/material.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 
+import "../../../../core/widgets/foto_perfil_widget.dart";
 import "../../../auth/presentation/bloc/auth_bloc.dart";
 import "../../../auth/presentation/bloc/auth_event.dart";
 import "../../../auth/presentation/bloc/auth_state.dart";
@@ -22,39 +23,45 @@ class ProfilePage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: 30),
-                const CircleAvatar(
-                  radius: 45,
-                  child: Icon(Icons.person, size: 50),
-                ),
+
+                const Center(child: FotoPerfilWidget(radius: 45)),
+
                 const SizedBox(height: 20),
+
                 Text(
                   user?.name.isNotEmpty == true ? user!.name : "Usuário",
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
+
                 const SizedBox(height: 8),
+
                 Text(
                   user?.email ?? "",
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
+
                 const SizedBox(height: 40),
+
                 const Divider(),
+
                 ListTile(
                   leading: const Icon(Icons.person_outline),
                   title: const Text("Nome"),
                   subtitle: Text(user?.name ?? ""),
                 ),
+
                 ListTile(
                   leading: const Icon(Icons.email_outlined),
                   title: const Text("E-mail"),
                   subtitle: Text(user?.email ?? ""),
                 ),
+
                 const Spacer(),
+
                 OutlinedButton.icon(
-                  onPressed: () {
-                    _confirmLogout(context);
-                  },
+                  onPressed: () => _confirmLogout(context),
                   icon: const Icon(Icons.logout),
                   label: const Text("Sair da conta"),
                   style: OutlinedButton.styleFrom(
@@ -62,6 +69,7 @@ class ProfilePage extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
                 ),
+
                 const SizedBox(height: 20),
               ],
             ),
@@ -89,7 +97,7 @@ class ProfilePage extends StatelessWidget {
               onPressed: () {
                 Navigator.pop(dialogContext);
 
-                context.read<AuthBloc>().add(AuthLogoutRequested());
+                context.read<AuthBloc>().add(const AuthLogoutRequested());
               },
               child: const Text("Sair"),
             ),

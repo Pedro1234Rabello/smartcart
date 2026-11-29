@@ -21,6 +21,7 @@ class AuthState extends Equatable {
     user?.uid,
     user?.name,
     user?.email,
+    user?.photoUrl,
     errorMessage,
   ];
 }
