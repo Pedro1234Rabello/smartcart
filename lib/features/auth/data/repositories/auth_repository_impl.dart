@@ -100,12 +100,35 @@ class AuthRepositoryImpl implements AuthRepository {
 
     final updatedUser = _firebaseAuth.currentUser ?? user;
 
-    return AuthUser(
-      uid: updatedUser.uid,
-      name: updatedUser.displayName ?? name.trim(),
-      email: updatedUser.email ?? email.trim(),
-      photoUrl: updatedUser.photoURL ?? photoUrl,
+    return _mapUser(updatedUser);
+  }
+
+  @override
+  Future<AuthUser> updateProfilePhoto({
+    required Uint8List imageBytes,
+    required String contentType,
+  }) async {
+    final user = _firebaseAuth.currentUser;
+
+    if (user == null) {
+      throw Exception("Nenhum usuário está conectado.");
+    }
+
+    final photoUrl = await _cloudinaryService.uploadProfileImage(
+      imageBytes: imageBytes,
+      contentType: contentType,
     );
+
+    await user.updatePhotoURL(photoUrl);
+    await user.reload();
+
+    final updatedUser = _firebaseAuth.currentUser;
+
+    if (updatedUser == null) {
+      throw Exception("Não foi possível atualizar a foto.");
+    }
+
+    return _mapUser(updatedUser);
   }
 
   @override

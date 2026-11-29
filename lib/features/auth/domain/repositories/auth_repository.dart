@@ -17,5 +17,10 @@ abstract class AuthRepository {
     String? photoContentType,
   });
 
+  Future<AuthUser> updateProfilePhoto({
+    required Uint8List imageBytes,
+    required String contentType,
+  });
+
   Future<void> signOut();
 }

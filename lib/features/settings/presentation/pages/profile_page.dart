@@ -1,5 +1,6 @@
 import "package:flutter/material.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
+import "package:image_picker/image_picker.dart";
 
 import "../../../../core/widgets/foto_perfil_widget.dart";
 import "../../../auth/presentation/bloc/auth_bloc.dart";
@@ -18,15 +19,52 @@ class ProfilePage extends StatelessWidget {
         return Scaffold(
           appBar: AppBar(title: const Text("Meu perfil"), centerTitle: true),
           body: Padding(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SizedBox(height: 30),
+                const SizedBox(height: 2),
 
-                const Center(child: FotoPerfilWidget(radius: 45)),
+                // Foto de perfil com opção de alteração
+                Center(
+                  child: GestureDetector(
+                    onTap: () => _mostrarOpcoesFoto(context),
+                    child: Stack(
+                      alignment: Alignment.bottomRight,
+                      children: [
+                        const FotoPerfilWidget(radius: 80),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.primary,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Theme.of(context).scaffoldBackgroundColor,
+                              width: 2,
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.camera_alt,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
 
-                const SizedBox(height: 20),
+                const SizedBox(height: 12),
+
+                Center(
+                  child: TextButton.icon(
+                    onPressed: () => _mostrarOpcoesFoto(context),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text("Alterar foto de perfil"),
+                  ),
+                ),
+
+                const SizedBox(height: 12),
 
                 Text(
                   user?.name.isNotEmpty == true ? user!.name : "Usuário",
@@ -42,7 +80,16 @@ class ProfilePage extends StatelessWidget {
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
 
-                const SizedBox(height: 40),
+                if (state.errorMessage != null) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    state.errorMessage!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.red),
+                  ),
+                ],
+
+                const SizedBox(height: 30),
 
                 const Divider(),
 
@@ -77,6 +124,99 @@ class ProfilePage extends StatelessWidget {
         );
       },
     );
+  }
+
+  // Menu com câmera e galeria
+  void _mostrarOpcoesFoto(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  "Alterar foto de perfil",
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+
+                const SizedBox(height: 20),
+
+                ListTile(
+                  leading: const Icon(Icons.camera_alt_outlined),
+                  title: const Text("Tirar foto"),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _selecionarFoto(context, ImageSource.camera);
+                  },
+                ),
+
+                ListTile(
+                  leading: const Icon(Icons.photo_library_outlined),
+                  title: const Text("Escolher da galeria"),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _selecionarFoto(context, ImageSource.gallery);
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  // Seleciona a imagem e envia para o AuthBloc
+  Future<void> _selecionarFoto(BuildContext context, ImageSource source) async {
+    try {
+      final picker = ImagePicker();
+
+      final imagem = await picker.pickImage(
+        source: source,
+        imageQuality: 85,
+        maxWidth: 1200,
+      );
+
+      if (imagem == null) return;
+
+      final bytes = await imagem.readAsBytes();
+
+      final extensao = imagem.path.split(".").last.toLowerCase();
+
+      String contentType;
+
+      switch (extensao) {
+        case "png":
+          contentType = "image/png";
+          break;
+        case "webp":
+          contentType = "image/webp";
+          break;
+        case "heic":
+          contentType = "image/heic";
+          break;
+        default:
+          contentType = "image/jpeg";
+      }
+
+      if (!context.mounted) return;
+
+      context.read<AuthBloc>().add(
+        AuthProfilePhotoUpdateRequested(
+          photoBytes: bytes,
+          photoContentType: contentType,
+        ),
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Não foi possível selecionar a imagem.")),
+      );
+    }
   }
 
   void _confirmLogout(BuildContext context) {

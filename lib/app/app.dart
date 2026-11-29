@@ -87,7 +87,7 @@ class _MainNavigationState extends State<MainNavigation> {
       builder: (context, authState) {
         final photoUrl = authState.user?.photoUrl;
 
-        Widget fotoPerfil({double size = 24}) {
+        Widget fotoPerfil({double size = 35}) {
           return Container(
             width: size,
             height: size,
@@ -106,32 +106,32 @@ class _MainNavigationState extends State<MainNavigation> {
                       height: size,
                       fit: BoxFit.cover,
                       errorBuilder: (context, error, stackTrace) {
-                        return Icon(Icons.person, size: size * 0.75);
+                        return Icon(Icons.person, size: size * 0.80);
                       },
                     )
-                  : Icon(Icons.person_outline, size: size * 0.75),
+                  : Icon(Icons.person_outline, size: size * 0.80),
             ),
           );
         }
 
         final destinations = [
           const NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
+            icon: Icon(Icons.home_outlined, size: 30),
+            selectedIcon: Icon(Icons.home, size: 30),
             label: "Início",
           ),
           const NavigationDestination(
-            icon: Icon(Icons.shopping_cart_outlined),
-            selectedIcon: Icon(Icons.shopping_cart),
+            icon: Icon(Icons.shopping_cart_outlined, size: 30),
+            selectedIcon: Icon(Icons.shopping_cart, size: 30),
             label: "Listas",
           ),
           const NavigationDestination(
-            icon: Icon(Icons.inventory_2_outlined),
-            selectedIcon: Icon(Icons.inventory_2),
+            icon: Icon(Icons.inventory_2_outlined, size: 30),
+            selectedIcon: Icon(Icons.inventory_2, size: 30),
             label: "Produtos",
           ),
           const NavigationDestination(
-            icon: Icon(Icons.history),
+            icon: Icon(Icons.history, size: 30),
             label: "Histórico",
           ),
           NavigationDestination(

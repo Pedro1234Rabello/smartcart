@@ -18,6 +18,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthStarted>(_onAuthStarted);
     on<AuthLoginRequested>(_onLoginRequested);
     on<AuthRegisterRequested>(_onRegisterRequested);
+    on<AuthProfilePhotoUpdateRequested>(_onProfilePhotoUpdateRequested);
     on<AuthLogoutRequested>(_onLogoutRequested);
     on<AuthStatusChanged>(_onAuthStatusChanged);
   }
@@ -98,11 +99,37 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           errorMessage: _getErrorMessage(error.code),
         ),
       );
-    } catch (error) {
+    } catch (_) {
       emit(
-        AuthState(
+        const AuthState(
           status: AuthStatus.failure,
           errorMessage: "Não foi possível criar sua conta. Verifique sua conexão e tente novamente.",
+        ),
+      );
+    }
+  }
+
+  Future<void> _onProfilePhotoUpdateRequested(
+    AuthProfilePhotoUpdateRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    final currentUser = state.user;
+
+    if (currentUser == null) return;
+
+    try {
+      final updatedUser = await _authRepository.updateProfilePhoto(
+        imageBytes: event.photoBytes,
+        contentType: event.photoContentType,
+      );
+
+      emit(AuthState(status: AuthStatus.authenticated, user: updatedUser));
+    } catch (_) {
+      emit(
+        AuthState(
+          status: AuthStatus.authenticated,
+          user: currentUser,
+          errorMessage: "Não foi possível atualizar sua foto. Tente novamente.",
         ),
       );
     }

@@ -159,7 +159,7 @@ class QuickAction extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Icon(icon, color: AppColors.primary, size: 28),
+          Icon(icon, color: AppColors.primary, size: 23),
           const SizedBox(height: 8),
           Text(
             title,

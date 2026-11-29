@@ -50,6 +50,19 @@ class AuthRegisterRequested extends AuthEvent {
   ];
 }
 
+class AuthProfilePhotoUpdateRequested extends AuthEvent {
+  final Uint8List photoBytes;
+  final String photoContentType;
+
+  const AuthProfilePhotoUpdateRequested({
+    required this.photoBytes,
+    required this.photoContentType,
+  });
+
+  @override
+  List<Object?> get props => [photoBytes, photoContentType];
+}
+
 class AuthLogoutRequested extends AuthEvent {
   const AuthLogoutRequested();
 }
