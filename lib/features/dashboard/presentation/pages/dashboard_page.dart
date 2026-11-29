@@ -1,6 +1,7 @@
 import "package:flutter/material.dart";
 
 import "../../../../app/theme/app_colors.dart";
+import "../../../../core/widgets/foto_perfil_widget.dart";
 
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});
@@ -14,19 +15,29 @@ class DashboardPage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                "Olá, seja bem-vindo!",
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      "Olá, seja bem-vindo!",
+                      style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  const FotoPerfilWidget(radius: 24),
+                ],
               ),
+
               const SizedBox(height: 8),
+
               const Text(
                 "Organize suas compras com facilidade.",
                 style: TextStyle(fontSize: 15, color: AppColors.textSecondary),
               ),
+
               const SizedBox(height: 28),
 
               // Cartão de gastos
