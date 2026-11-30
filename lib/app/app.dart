@@ -10,6 +10,7 @@ import "../features/auth/presentation/pages/login_page.dart";
 import "../features/auth/presentation/pages/register_page.dart";
 import "../features/dashboard/presentation/pages/dashboard_page.dart";
 import "../features/settings/presentation/pages/profile_page.dart";
+import "../features/shopping_lists/presentation/pages/shopping_lists_page.dart";
 import "theme/app_theme.dart";
 
 class SmartcartApp extends StatelessWidget {
@@ -24,7 +25,7 @@ class SmartcartApp extends StatelessWidget {
             AuthBloc(authRepository: context.read<AuthRepository>())
               ..add(AuthStarted()),
         child: MaterialApp(
-          title: "Smartcart",
+          title: "SmartCart",
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
@@ -73,21 +74,13 @@ class MainNavigation extends StatefulWidget {
 class _MainNavigationState extends State<MainNavigation> {
   int selectedIndex = 0;
 
-  final List<Widget> pages = const [
-    DashboardPage(),
-    PlaceholderPage(title: "Listas"),
-    PlaceholderPage(title: "Produtos"),
-    PlaceholderPage(title: "Histórico"),
-    ProfilePage(),
-  ];
-
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<AuthBloc, AuthState>(
       builder: (context, authState) {
         final photoUrl = authState.user?.photoUrl;
 
-        Widget fotoPerfil({double size = 35}) {
+        Widget profileImage({double size = 35}) {
           return Container(
             width: size,
             height: size,
@@ -105,38 +98,46 @@ class _MainNavigationState extends State<MainNavigation> {
                       width: size,
                       height: size,
                       fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Icon(Icons.person, size: size * 0.80);
-                      },
+                      errorBuilder: (_, _, _) =>
+                          Icon(Icons.person, size: size * 0.8),
                     )
-                  : Icon(Icons.person_outline, size: size * 0.80),
+                  : Icon(Icons.person_outline, size: size * 0.8),
             ),
           );
         }
 
-        final destinations = [
+        final pages = <Widget>[
+          const DashboardPage(),
+          const ShoppingListsPage(),
+          const PlaceholderPage(title: "Produtos"),
+          const PlaceholderPage(title: "Histórico"),
+          const ProfilePage(),
+        ];
+
+        final destinations = <NavigationDestination>[
           const NavigationDestination(
-            icon: Icon(Icons.home_outlined, size: 30),
-            selectedIcon: Icon(Icons.home, size: 30),
+            icon: Icon(Icons.home_outlined, size: 28),
+            selectedIcon: Icon(Icons.home, size: 28),
             label: "Início",
           ),
           const NavigationDestination(
-            icon: Icon(Icons.shopping_cart_outlined, size: 30),
-            selectedIcon: Icon(Icons.shopping_cart, size: 30),
+            icon: Icon(Icons.shopping_cart_outlined, size: 28),
+            selectedIcon: Icon(Icons.shopping_cart, size: 28),
             label: "Listas",
           ),
           const NavigationDestination(
-            icon: Icon(Icons.inventory_2_outlined, size: 30),
-            selectedIcon: Icon(Icons.inventory_2, size: 30),
+            icon: Icon(Icons.inventory_2_outlined, size: 28),
+            selectedIcon: Icon(Icons.inventory_2, size: 28),
             label: "Produtos",
           ),
           const NavigationDestination(
-            icon: Icon(Icons.history, size: 30),
+            icon: Icon(Icons.history, size: 28),
+            selectedIcon: Icon(Icons.history, size: 28),
             label: "Histórico",
           ),
           NavigationDestination(
-            icon: fotoPerfil(),
-            selectedIcon: fotoPerfil(),
+            icon: profileImage(),
+            selectedIcon: profileImage(),
             label: "Perfil",
           ),
         ];
@@ -150,34 +151,36 @@ class _MainNavigationState extends State<MainNavigation> {
                     NavigationRail(
                       selectedIndex: selectedIndex,
                       onDestinationSelected: (index) {
-                        setState(() {
-                          selectedIndex = index;
-                        });
+                        setState(() => selectedIndex = index);
                       },
                       labelType: NavigationRailLabelType.all,
-                      destinations: destinations.map((item) {
+                      destinations: destinations.map((destination) {
                         return NavigationRailDestination(
-                          icon: item.icon,
-                          selectedIcon: item.selectedIcon ?? item.icon,
-                          label: Text(item.label),
+                          icon: destination.icon,
+                          selectedIcon:
+                              destination.selectedIcon ?? destination.icon,
+                          label: Text(destination.label),
                         );
                       }).toList(),
                     ),
                     const VerticalDivider(width: 1),
-                    Expanded(child: pages[selectedIndex]),
+                    Expanded(
+                      child: IndexedStack(
+                        index: selectedIndex,
+                        children: pages,
+                      ),
+                    ),
                   ],
                 ),
               );
             }
 
             return Scaffold(
-              body: pages[selectedIndex],
+              body: IndexedStack(index: selectedIndex, children: pages),
               bottomNavigationBar: NavigationBar(
                 selectedIndex: selectedIndex,
                 onDestinationSelected: (index) {
-                  setState(() {
-                    selectedIndex = index;
-                  });
+                  setState(() => selectedIndex = index);
                 },
                 destinations: destinations,
               ),
