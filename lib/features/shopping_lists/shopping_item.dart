@@ -5,7 +5,7 @@ class ShoppingItem extends Equatable {
   final String name;
   final double quantity;
   final String unit;
-  final double unitPrice;
+  final double? unitPrice;
   final String category;
   final bool isPurchased;
 
@@ -14,12 +14,20 @@ class ShoppingItem extends Equatable {
     required this.name,
     this.quantity = 1,
     this.unit = "un",
-    this.unitPrice = 0,
+    this.unitPrice,
     this.category = "Outros",
     this.isPurchased = false,
   });
 
-  double get subtotal => quantity * unitPrice;
+  double? get subtotal {
+    if (unitPrice == null) return null;
+
+    return _roundCurrency(quantity * unitPrice!);
+  }
+
+  double _roundCurrency(double value) {
+    return (value * 100).roundToDouble() / 100;
+  }
 
   ShoppingItem copyWith({
     String? id,
@@ -27,6 +35,7 @@ class ShoppingItem extends Equatable {
     double? quantity,
     String? unit,
     double? unitPrice,
+    bool clearUnitPrice = false,
     String? category,
     bool? isPurchased,
   }) {
@@ -35,7 +44,7 @@ class ShoppingItem extends Equatable {
       name: name ?? this.name,
       quantity: quantity ?? this.quantity,
       unit: unit ?? this.unit,
-      unitPrice: unitPrice ?? this.unitPrice,
+      unitPrice: clearUnitPrice ? null : unitPrice ?? this.unitPrice,
       category: category ?? this.category,
       isPurchased: isPurchased ?? this.isPurchased,
     );
@@ -59,7 +68,7 @@ class ShoppingItem extends Equatable {
       name: map["name"]?.toString() ?? "",
       quantity: (map["quantity"] as num?)?.toDouble() ?? 1,
       unit: map["unit"]?.toString() ?? "un",
-      unitPrice: (map["unitPrice"] as num?)?.toDouble() ?? 0,
+      unitPrice: (map["unitPrice"] as num?)?.toDouble(),
       category: map["category"]?.toString() ?? "Outros",
       isPurchased: map["isPurchased"] as bool? ?? false,
     );

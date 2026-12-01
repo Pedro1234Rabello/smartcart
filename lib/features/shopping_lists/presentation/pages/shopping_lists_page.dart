@@ -35,6 +35,7 @@ class _ShoppingListsView extends StatelessWidget {
     ShoppingList? list,
   }) async {
     final nameController = TextEditingController(text: list?.name ?? "");
+
     final supermarketController = TextEditingController(
       text: list?.supermarket ?? "",
     );
@@ -54,15 +55,17 @@ class _ShoppingListsView extends StatelessWidget {
                 decoration: const InputDecoration(
                   labelText: "Nome da lista",
                   hintText: "Ex.: Compras do mês",
+                  prefixIcon: Icon(Icons.shopping_cart_outlined),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               TextField(
                 controller: supermarketController,
                 textCapitalization: TextCapitalization.words,
                 decoration: const InputDecoration(
                   labelText: "Supermercado",
                   hintText: "Opcional",
+                  prefixIcon: Icon(Icons.store_outlined),
                 ),
               ),
             ],
@@ -257,132 +260,206 @@ class _ShoppingListsView extends StatelessWidget {
             );
           }
 
-          return ListView.separated(
+          return ListView(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
-            itemCount: lists.length,
-            separatorBuilder: (_, index) => const SizedBox(height: 12),
-            itemBuilder: (context, index) {
-              final list = lists[index];
-
-              return Card(
-                elevation: 0,
-                color: AppColors.surface,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(18),
+            children: [
+              const Text(
+                "Organize suas compras",
+                style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                "${lists.length} ${lists.length == 1 ? "lista aberta" : "listas abertas"}",
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
                 ),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(18),
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => BlocProvider.value(
-                          value: context.read<ShoppingBloc>(),
-                          child: ShoppingListDetailsPage(listId: list.id),
+              ),
+              const SizedBox(height: 12),
+              ...lists.map((list) {
+                final totalItems = list.items.length;
+                final purchased = list.purchasedItemsCount;
+
+                final itemsWithoutPrice = list.items
+                    .where((item) => item.unitPrice == null)
+                    .length;
+
+                final progress = totalItems == 0
+                    ? 0.0
+                    : list.progress.clamp(0.0, 1.0);
+
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  elevation: 0,
+                  color: AppColors.surface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => BlocProvider.value(
+                            value: context.read<ShoppingBloc>(),
+                            child: ShoppingListDetailsPage(listId: list.id),
+                          ),
                         ),
-                      ),
-                    );
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                list.name,
-                                style: const TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.textPrimary,
+                      );
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primaryLight,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: const Icon(
+                                  Icons.shopping_basket_outlined,
+                                  color: AppColors.primary,
                                 ),
                               ),
-                            ),
-                            PopupMenuButton<String>(
-                              onSelected: (value) {
-                                if (value == "edit") {
-                                  _showListDialog(context, list: list);
-                                } else if (value == "delete") {
-                                  _deleteList(context, list);
-                                }
-                              },
-                              itemBuilder: (_) => const [
-                                PopupMenuItem(
-                                  value: "edit",
-                                  child: Text("Editar"),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  list.name,
+                                  style: const TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.textPrimary,
+                                  ),
                                 ),
-                                PopupMenuItem(
-                                  value: "delete",
-                                  child: Text("Excluir"),
+                              ),
+                              PopupMenuButton<String>(
+                                onSelected: (value) {
+                                  if (value == "edit") {
+                                    _showListDialog(context, list: list);
+                                  } else if (value == "delete") {
+                                    _deleteList(context, list);
+                                  }
+                                },
+                                itemBuilder: (_) => const [
+                                  PopupMenuItem(
+                                    value: "edit",
+                                    child: Text("Editar"),
+                                  ),
+                                  PopupMenuItem(
+                                    value: "delete",
+                                    child: Text("Excluir"),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          if (list.supermarket.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.store_outlined,
+                                  size: 16,
+                                  color: AppColors.textSecondary,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  list.supermarket,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: AppColors.textSecondary,
+                                  ),
                                 ),
                               ],
                             ),
                           ],
-                        ),
-                        if (list.supermarket.isNotEmpty) ...[
+                          const SizedBox(height: 18),
                           Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Icon(
-                                Icons.store_outlined,
-                                size: 15,
-                                color: AppColors.textSecondary,
-                              ),
-                              const SizedBox(width: 5),
                               Text(
-                                list.supermarket,
+                                "$totalItems produtos",
                                 style: const TextStyle(
-                                  fontSize: 13,
                                   color: AppColors.textSecondary,
+                                ),
+                              ),
+                              Text(
+                                _money(list.estimatedTotal),
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (itemsWithoutPrice > 0) ...[
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.info_outline,
+                                  size: 15,
+                                  color: AppColors.textSecondary,
+                                ),
+                                const SizedBox(width: 5),
+                                Expanded(
+                                  child: Text(
+                                    "$itemsWithoutPrice produtos sem preço. "
+                                    "Total estimado parcial.",
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                          const SizedBox(height: 12),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(20),
+                            child: LinearProgressIndicator(
+                              value: progress,
+                              minHeight: 8,
+                              backgroundColor: AppColors.primaryLight,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          const SizedBox(height: 9),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                "$purchased de $totalItems comprados",
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              Text(
+                                "${(progress * 100).round()}%",
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.primary,
                                 ),
                               ),
                             ],
                           ),
                         ],
-                        const SizedBox(height: 16),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              "${list.items.length} produtos",
-                              style: const TextStyle(
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                            Text(
-                              _money(list.estimatedTotal),
-                              style: const TextStyle(
-                                color: AppColors.primary,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(20),
-                          child: LinearProgressIndicator(
-                            value: list.progress,
-                            minHeight: 7,
-                            backgroundColor: AppColors.primaryLight,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          "${list.purchasedItemsCount} de ${list.items.length} comprados",
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-              );
-            },
+                );
+              }),
+            ],
           );
         },
       ),

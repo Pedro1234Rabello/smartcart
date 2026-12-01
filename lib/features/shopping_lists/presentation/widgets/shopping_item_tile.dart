@@ -69,7 +69,8 @@ class ShoppingItemTile extends StatelessWidget {
                       ),
                       const SizedBox(height: 5),
                       Text(
-                        "${item.quantity} ${item.unit} × ${_currency(item.unitPrice)}",
+                        "${item.quantity} ${item.unit} × "
+                        "${item.unitPrice == null ? "Preço não informado" : _currency(item.unitPrice!)}",
                         style: const TextStyle(
                           fontSize: 12,
                           color: AppColors.textSecondary,
@@ -95,10 +96,11 @@ class ShoppingItemTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  _currency(item.subtotal),
+                  item.subtotal == null ? "—" : _currency(item.subtotal!),
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 13,
+                    color: AppColors.primaryDark,
                   ),
                 ),
                 PopupMenuButton<String>(

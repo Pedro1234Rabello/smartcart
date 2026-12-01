@@ -18,12 +18,38 @@ class CheckoutPage extends StatefulWidget {
 class _CheckoutPageState extends State<CheckoutPage> {
   bool _isFinalizing = false;
 
+  late final TextEditingController _supermarketController;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _supermarketController = TextEditingController(
+      text: widget.shoppingList.supermarket,
+    );
+  }
+
+  @override
+  void dispose() {
+    _supermarketController.dispose();
+    super.dispose();
+  }
+
   List<ShoppingItem> get _purchasedItems {
     return widget.shoppingList.items.where((item) => item.isPurchased).toList();
   }
 
+  List<ShoppingItem> get _pendingItems {
+    return widget.shoppingList.items
+        .where((item) => !item.isPurchased)
+        .toList();
+  }
+
   double get _total {
-    return _purchasedItems.fold(0, (total, item) => total + item.subtotal);
+    return _purchasedItems.fold(
+      0,
+      (total, item) => total + (item.subtotal ?? 0),
+    );
   }
 
   String _formatCurrency(double value) {
@@ -44,12 +70,91 @@ class _CheckoutPageState extends State<CheckoutPage> {
         return "Informe a unidade do produto ${item.name}.";
       }
 
-      if (item.unitPrice < 0) {
+      if (item.unitPrice == null) {
+        return "Informe o preço de ${item.name} antes de finalizar.";
+      }
+
+      if (item.unitPrice! < 0) {
         return "O preço de ${item.name} não pode ser negativo.";
       }
     }
 
     return null;
+  }
+
+  Future<bool> _showConfirmation() async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) {
+            return AlertDialog(
+              title: const Text("Finalizar compra"),
+              content: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text("Confira os dados antes de finalizar."),
+                    const SizedBox(height: 18),
+                    _buildSummaryRow(
+                      "Produtos comprados",
+                      _purchasedItems.length.toString(),
+                    ),
+                    const SizedBox(height: 10),
+                    _buildSummaryRow(
+                      "Produtos pendentes",
+                      _pendingItems.length.toString(),
+                    ),
+                    const Divider(height: 24),
+                    _buildSummaryRow(
+                      "Total real",
+                      _formatCurrency(_total),
+                      highlight: true,
+                    ),
+                    if (_pendingItems.isNotEmpty) ...[
+                      const SizedBox(height: 18),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryLight,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Text(
+                          "Atenção: os produtos pendentes não "
+                          "serão registrados no histórico nem "
+                          "contabilizados nos gastos.",
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.primaryDark,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 18),
+                    const Text(
+                      "Deseja confirmar a finalização?",
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(dialogContext, false);
+                  },
+                  child: const Text("Voltar"),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    Navigator.pop(dialogContext, true);
+                  },
+                  child: const Text("Confirmar"),
+                ),
+              ],
+            );
+          },
+        ) ??
+        false;
   }
 
   Future<void> _finalizePurchase() async {
@@ -58,41 +163,18 @@ class _CheckoutPageState extends State<CheckoutPage> {
     final validationError = _validatePurchase();
 
     if (validationError != null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(validationError)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(validationError),
+          backgroundColor: AppColors.error,
+        ),
+      );
       return;
     }
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text("Finalizar compra"),
-          content: Text(
-            "Deseja finalizar esta compra?\n\n"
-            "Total: ${_formatCurrency(_total)}\n"
-            "Produtos: ${_purchasedItems.length}\n\n"
-            "A lista será movida para o histórico.",
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, false);
-              },
-              child: const Text("Cancelar"),
-            ),
-            FilledButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, true);
-              },
-              child: const Text("Finalizar"),
-            ),
-          ],
-        );
-      },
-    );
+    final confirmed = await _showConfirmation();
 
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
 
     setState(() {
       _isFinalizing = true;
@@ -107,15 +189,13 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
       final firestore = FirebaseFirestore.instance;
 
-      final listReference = firestore
-          .collection("users")
-          .doc(user.uid)
+      final userReference = firestore.collection("users").doc(user.uid);
+
+      final listReference = userReference
           .collection("shopping_lists")
           .doc(widget.shoppingList.id);
 
-      final historyReference = firestore
-          .collection("users")
-          .doc(user.uid)
+      final historyReference = userReference
           .collection("purchase_history")
           .doc();
 
@@ -125,26 +205,32 @@ class _CheckoutPageState extends State<CheckoutPage> {
           "name": item.name,
           "quantity": item.quantity,
           "unit": item.unit,
-          "unitPrice": item.unitPrice,
+          "unitPrice": item.unitPrice!,
           "category": item.category,
-          "subtotal": item.subtotal,
+          "subtotal": item.subtotal!,
+          "isPurchased": true,
         };
       }).toList();
 
-      final batch = firestore.batch();
+      await firestore.runTransaction((transaction) async {
+        final listSnapshot = await transaction.get(listReference);
 
-      batch.set(historyReference, {
-        "originalListId": widget.shoppingList.id,
-        "name": widget.shoppingList.name,
-        "supermarket": widget.shoppingList.supermarket,
-        "purchaseDate": FieldValue.serverTimestamp(),
-        "total": _total,
-        "items": purchaseItems,
+        if (!listSnapshot.exists) {
+          throw Exception("Esta lista já foi finalizada ou não existe mais.");
+        }
+
+        transaction.set(historyReference, {
+          "originalListId": widget.shoppingList.id,
+          "name": widget.shoppingList.name,
+          "supermarket": _supermarketController.text.trim(),
+          "purchaseDate": FieldValue.serverTimestamp(),
+          "total": _total,
+          "items": purchaseItems,
+          "itemsCount": _purchasedItems.length,
+        });
+
+        transaction.delete(listReference);
       });
-
-      batch.delete(listReference);
-
-      await batch.commit();
 
       if (!mounted) return;
 
@@ -205,7 +291,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                           color: AppColors.primary,
                           size: 32,
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 14),
                         Text(
                           widget.shoppingList.name,
                           style: const TextStyle(
@@ -214,33 +300,59 @@ class _CheckoutPageState extends State<CheckoutPage> {
                             color: AppColors.primaryDark,
                           ),
                         ),
-                        if (widget.shoppingList.supermarket.isNotEmpty) ...[
-                          const SizedBox(height: 6),
-                          Text(
-                            widget.shoppingList.supermarket,
-                            style: const TextStyle(
-                              color: AppColors.textSecondary,
-                              fontSize: 14,
-                            ),
+                        const SizedBox(height: 8),
+                        Text(
+                          "${items.length} produtos comprados",
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
                           ),
-                        ],
+                        ),
                       ],
                     ),
                   ),
-
-                  const SizedBox(height: 24),
-
+                  const SizedBox(height: 22),
                   const Text(
-                    "Produtos comprados",
+                    "Supermercado",
                     style: TextStyle(
-                      fontSize: 18,
+                      fontSize: 17,
                       fontWeight: FontWeight.bold,
                       color: AppColors.primaryDark,
                     ),
                   ),
-
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _supermarketController,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: InputDecoration(
+                      hintText: "Nome do supermercado (opcional)",
+                      prefixIcon: const Icon(Icons.store_outlined),
+                      filled: true,
+                      fillColor: AppColors.surface,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        "Produtos comprados",
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primaryDark,
+                        ),
+                      ),
+                      Text(
+                        "${items.length} itens",
+                        style: const TextStyle(color: AppColors.textSecondary),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 12),
-
                   if (items.isEmpty)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 24),
@@ -253,10 +365,38 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       ),
                     )
                   else
-                    ...items.map((item) => _buildProductCard(item)),
-
+                    ...items.map(_buildProductCard),
+                  if (_pendingItems.isNotEmpty) ...[
+                    const SizedBox(height: 20),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(
+                            Icons.info_outline,
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              "${_pendingItems.length} produtos pendentes "
+                              "não entrarão no histórico.",
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 24),
-
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
@@ -270,13 +410,16 @@ class _CheckoutPageState extends State<CheckoutPage> {
                           items.length.toString(),
                         ),
                         const SizedBox(height: 12),
-                        const Divider(),
-                        const SizedBox(height: 12),
+                        _buildSummaryRow(
+                          "Produtos pendentes",
+                          _pendingItems.length.toString(),
+                        ),
+                        const Divider(height: 28),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             const Text(
-                              "Total da compra",
+                              "Total real",
                               style: TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.bold,
@@ -286,7 +429,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                             Text(
                               _formatCurrency(_total),
                               style: const TextStyle(
-                                fontSize: 20,
+                                fontSize: 21,
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.primary,
                               ),
@@ -296,22 +439,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       ],
                     ),
                   ),
-
-                  const SizedBox(height: 16),
-
-                  const Text(
-                    "Somente os produtos marcados como comprados "
-                    "serão registrados no histórico. Os demais "
-                    "produtos não serão mantidos na lista ativa.",
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
                 ],
               ),
             ),
-
             Padding(
               padding: const EdgeInsets.all(20),
               child: SizedBox(
@@ -356,6 +486,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
   }
 
   Widget _buildProductCard(ShoppingItem item) {
+    final price = item.unitPrice;
+    final subtotal = item.subtotal;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
@@ -378,10 +511,12 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     color: AppColors.primaryDark,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 5),
                 Text(
-                  "${item.quantity} ${item.unit} × "
-                  "${_formatCurrency(item.unitPrice)}",
+                  price == null
+                      ? "${item.quantity} ${item.unit} • Preço não informado"
+                      : "${item.quantity} ${item.unit} × "
+                            "${_formatCurrency(price)}",
                   style: const TextStyle(
                     fontSize: 12,
                     color: AppColors.textSecondary,
@@ -392,7 +527,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
           ),
           const SizedBox(width: 8),
           Text(
-            _formatCurrency(item.subtotal),
+            subtotal == null ? "—" : _formatCurrency(subtotal),
             style: const TextStyle(
               fontWeight: FontWeight.bold,
               color: AppColors.primary,
@@ -403,16 +538,26 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
-  Widget _buildSummaryRow(String label, String value) {
+  Widget _buildSummaryRow(
+    String label,
+    String value, {
+    bool highlight = false,
+  }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: const TextStyle(color: AppColors.textSecondary)),
+        Text(
+          label,
+          style: TextStyle(
+            color: highlight ? AppColors.primaryDark : AppColors.textSecondary,
+            fontWeight: highlight ? FontWeight.bold : FontWeight.normal,
+          ),
+        ),
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.bold,
-            color: AppColors.primaryDark,
+            color: highlight ? AppColors.primary : AppColors.primaryDark,
           ),
         ),
       ],

@@ -18,13 +18,20 @@ class ShoppingList extends Equatable {
   });
 
   double get estimatedTotal {
-    return items.fold(0, (total, item) => total + item.subtotal);
+    return _sum(items);
   }
 
   double get purchasedTotal {
-    return items
-        .where((item) => item.isPurchased)
-        .fold(0, (total, item) => total + item.subtotal);
+    return _sum(items.where((item) => item.isPurchased).toList());
+  }
+
+  double _sum(List<ShoppingItem> products) {
+    final total = products.fold<double>(
+      0,
+      (sum, item) => sum + (item.subtotal ?? 0),
+    );
+
+    return (total * 100).roundToDouble() / 100;
   }
 
   int get purchasedItemsCount {
@@ -35,8 +42,27 @@ class ShoppingList extends Equatable {
     return items.where((item) => !item.isPurchased).length;
   }
 
+  int get itemsWithoutPriceCount {
+    return items.where((item) => item.unitPrice == null).length;
+  }
+
+  int get purchasedItemsWithoutPriceCount {
+    return items
+        .where((item) => item.isPurchased && item.unitPrice == null)
+        .length;
+  }
+
+  bool get hasPartialEstimatedTotal {
+    return itemsWithoutPriceCount > 0;
+  }
+
+  bool get hasPartialPurchasedTotal {
+    return purchasedItemsWithoutPriceCount > 0;
+  }
+
   double get progress {
     if (items.isEmpty) return 0;
+
     return purchasedItemsCount / items.length;
   }
 

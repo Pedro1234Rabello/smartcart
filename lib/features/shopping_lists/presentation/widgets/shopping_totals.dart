@@ -35,31 +35,35 @@ class ShoppingTotals extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 18),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text("Total estimado"),
-              Text(
-                _currency(list.estimatedTotal),
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-            ],
+
+          _summaryRow("Total estimado", _currency(list.estimatedTotal)),
+
+          const SizedBox(height: 8),
+
+          if (list.hasPartialEstimatedTotal)
+            _partialMessage(
+              "${list.itemsWithoutPriceCount} produto(s) sem preço. "
+              "Total estimado parcial.",
+            ),
+
+          const SizedBox(height: 12),
+
+          _summaryRow(
+            "Total comprado",
+            _currency(list.purchasedTotal),
+            highlight: true,
           ),
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text("Total comprado"),
-              Text(
-                _currency(list.purchasedTotal),
-                style: const TextStyle(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
+
+          const SizedBox(height: 8),
+
+          if (list.hasPartialPurchasedTotal)
+            _partialMessage(
+              "${list.purchasedItemsWithoutPriceCount} produto(s) "
+              "comprado(s) sem preço.",
+            ),
+
           const SizedBox(height: 18),
+
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -76,19 +80,24 @@ class ShoppingTotals extends StatelessWidget {
               ),
             ],
           ),
+
           const SizedBox(height: 9),
+
           ClipRRect(
             borderRadius: BorderRadius.circular(20),
             child: LinearProgressIndicator(
-              value: list.progress,
+              value: list.progress.clamp(0.0, 1.0).toDouble(),
               minHeight: 9,
               backgroundColor: Colors.white,
               color: AppColors.primary,
             ),
           ),
+
           const SizedBox(height: 10),
+
           Text(
-            "${list.purchasedItemsCount} de ${list.items.length} itens comprados",
+            "${list.purchasedItemsCount} de "
+            "${list.items.length} itens comprados",
             style: const TextStyle(
               color: AppColors.textSecondary,
               fontSize: 13,
@@ -96,6 +105,34 @@ class ShoppingTotals extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _summaryRow(String label, String value, {bool highlight = false}) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: highlight ? AppColors.primaryDark : AppColors.textPrimary,
+          ),
+        ),
+        Text(
+          value,
+          style: TextStyle(
+            color: highlight ? AppColors.primary : AppColors.primaryDark,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _partialMessage(String message) {
+    return Text(
+      message,
+      style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
     );
   }
 }
