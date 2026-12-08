@@ -8,9 +8,19 @@ import "../features/auth/presentation/bloc/auth_event.dart";
 import "../features/auth/presentation/bloc/auth_state.dart";
 import "../features/auth/presentation/pages/login_page.dart";
 import "../features/auth/presentation/pages/register_page.dart";
+
 import "../features/dashboard/presentation/pages/dashboard_page.dart";
+
+import "../features/products/domain/repositories/products_repository.dart";
+import "../features/products/data/repositories/products_repository_impl.dart";
+import "../features/products/presentation/bloc/products_bloc.dart";
+import "../features/products/presentation/bloc/products_event.dart";
+import "../features/products/presentation/bloc/products_state.dart";
+import "../features/products/presentation/pages/products_page.dart";
+
 import "../features/settings/presentation/pages/profile_page.dart";
 import "../features/shopping_lists/presentation/pages/shopping_lists_page.dart";
+
 import "theme/app_theme.dart";
 
 class SmartcartApp extends StatelessWidget {
@@ -53,7 +63,15 @@ class AuthGate extends StatelessWidget {
             );
 
           case AuthStatus.authenticated:
-            return const MainNavigation();
+            return RepositoryProvider<ProductsRepository>(
+              create: (_) => ProductsRepositoryImpl(),
+              child: BlocProvider(
+                create: (context) =>
+                    ProductsBloc(repository: context.read<ProductsRepository>())
+                      ..add(LoadProducts()),
+                child: const MainNavigation(),
+              ),
+            );
 
           case AuthStatus.unauthenticated:
           case AuthStatus.failure:
@@ -108,9 +126,40 @@ class _MainNavigationState extends State<MainNavigation> {
 
         final pages = <Widget>[
           const DashboardPage(),
+
           const ShoppingListsPage(),
-          const PlaceholderPage(title: "Produtos"),
+
+          // Tela de produtos conectada ao BLoC e Firestore.
+          BlocBuilder<ProductsBloc, ProductsState>(
+            builder: (context, state) {
+              return ProductsPage(
+                products: state.filteredProducts,
+                isLoading: state.status == ProductsStatus.loading,
+                errorMessage: state.errorMessage,
+
+                onToggleFavorite: (product) async {
+                  context.read<ProductsBloc>().add(
+                    ToggleProductFavorite(product.id),
+                  );
+                },
+
+                onDelete: (id) async {
+                  context.read<ProductsBloc>().add(DeleteProduct(id));
+                },
+
+                onSave: (product) async {
+                  if (product.id.isEmpty) {
+                    context.read<ProductsBloc>().add(AddProduct(product));
+                  } else {
+                    context.read<ProductsBloc>().add(UpdateProduct(product));
+                  }
+                },
+              );
+            },
+          ),
+
           const PlaceholderPage(title: "Histórico"),
+
           const ProfilePage(),
         ];
 
@@ -151,7 +200,9 @@ class _MainNavigationState extends State<MainNavigation> {
                     NavigationRail(
                       selectedIndex: selectedIndex,
                       onDestinationSelected: (index) {
-                        setState(() => selectedIndex = index);
+                        setState(() {
+                          selectedIndex = index;
+                        });
                       },
                       labelType: NavigationRailLabelType.all,
                       destinations: destinations.map((destination) {
@@ -180,7 +231,9 @@ class _MainNavigationState extends State<MainNavigation> {
               bottomNavigationBar: NavigationBar(
                 selectedIndex: selectedIndex,
                 onDestinationSelected: (index) {
-                  setState(() => selectedIndex = index);
+                  setState(() {
+                    selectedIndex = index;
+                  });
                 },
                 destinations: destinations,
               ),
