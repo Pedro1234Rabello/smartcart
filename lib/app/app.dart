@@ -11,8 +11,8 @@ import "../features/auth/presentation/pages/register_page.dart";
 
 import "../features/dashboard/presentation/pages/dashboard_page.dart";
 
-import "../features/products/domain/repositories/products_repository.dart";
 import "../features/products/data/repositories/products_repository_impl.dart";
+import "../features/products/domain/repositories/products_repository.dart";
 import "../features/products/presentation/bloc/products_bloc.dart";
 import "../features/products/presentation/bloc/products_event.dart";
 import "../features/products/presentation/bloc/products_state.dart";
@@ -126,27 +126,22 @@ class _MainNavigationState extends State<MainNavigation> {
 
         final pages = <Widget>[
           const DashboardPage(),
-
           const ShoppingListsPage(),
 
-          // Tela de produtos conectada ao BLoC e Firestore.
           BlocBuilder<ProductsBloc, ProductsState>(
             builder: (context, state) {
               return ProductsPage(
                 products: state.filteredProducts,
                 isLoading: state.status == ProductsStatus.loading,
                 errorMessage: state.errorMessage,
-
                 onToggleFavorite: (product) async {
                   context.read<ProductsBloc>().add(
                     ToggleProductFavorite(product.id),
                   );
                 },
-
                 onDelete: (id) async {
                   context.read<ProductsBloc>().add(DeleteProduct(id));
                 },
-
                 onSave: (product) async {
                   if (product.id.isEmpty) {
                     context.read<ProductsBloc>().add(AddProduct(product));
@@ -159,7 +154,6 @@ class _MainNavigationState extends State<MainNavigation> {
           ),
 
           const PlaceholderPage(title: "Histórico"),
-
           const ProfilePage(),
         ];
 

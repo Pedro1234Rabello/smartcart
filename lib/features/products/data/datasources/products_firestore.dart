@@ -1,4 +1,5 @@
 import "package:cloud_firestore/cloud_firestore.dart";
+import "package:flutter/foundation.dart";
 
 import "../../domain/entities/product.dart";
 
@@ -12,16 +13,65 @@ class ProductsFirestore {
     return _firestore.collection("users").doc(userId).collection("products");
   }
 
-  // Listar produtos
-  Future<List<Product>> getProducts(String userId) async {
-    final snapshot = await _productsCollection(userId).orderBy("name").get();
+  // Converter documentos do Firestore em produtos.
+  List<Product> _convertDocuments(
+    QuerySnapshot<Map<String, dynamic>> snapshot,
+  ) {
+    debugPrint("PRODUTOS: iniciando conversão");
 
-    return snapshot.docs.map((doc) {
-      return Product.fromMap(doc.data(), id: doc.id);
+    final stopwatch = Stopwatch()..start();
+
+    final products = snapshot.docs.map((doc) {
+      try {
+        return Product.fromMap(doc.data(), id: doc.id);
+      } catch (e) {
+        debugPrint("ERRO NO PRODUTO ${doc.id}: $e");
+        throw Exception("Erro ao converter o produto ${doc.id}: $e");
+      }
     }).toList();
+
+    debugPrint(
+      "PRODUTOS: conversão concluída em "
+      "${stopwatch.elapsedMilliseconds} ms",
+    );
+
+    stopwatch.stop();
+
+    return products;
   }
 
-  // Buscar produto pelo ID
+  // Listar produtos.
+  Future<List<Product>> getProducts(String userId) async {
+    final stopwatch = Stopwatch()..start();
+
+    debugPrint("PRODUTOS: iniciando consulta ao Firestore");
+
+    try {
+      final snapshot = await _productsCollection(userId).orderBy("name").get();
+
+      debugPrint("PRODUTOS: consulta concluída");
+      debugPrint("PRODUTOS: documentos encontrados: ${snapshot.docs.length}");
+      debugPrint(
+        "PRODUTOS: tempo da consulta: "
+        "${stopwatch.elapsedMilliseconds} ms",
+      );
+
+      final products = _convertDocuments(snapshot);
+
+      debugPrint("PRODUTOS: carregamento finalizado");
+
+      return products;
+    } catch (e, stackTrace) {
+      debugPrint("PRODUTOS: ERRO AO CARREGAR: $e");
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    } finally {
+      stopwatch.stop();
+      debugPrint("PRODUTOS: tempo total: ${stopwatch.elapsedMilliseconds} ms");
+    }
+  }
+
+  // Buscar produto pelo ID.
   Future<Product?> getProductById(String userId, String productId) async {
     final doc = await _productsCollection(userId).doc(productId).get();
 
@@ -32,7 +82,7 @@ class ProductsFirestore {
     return Product.fromMap(doc.data()!, id: doc.id);
   }
 
-  // Pesquisar por nome ou código de barras
+  // Pesquisar por nome ou código de barras.
   Future<List<Product>> searchProducts(String userId, String query) async {
     final products = await getProducts(userId);
     final normalizedQuery = query.trim().toLowerCase();
@@ -43,14 +93,16 @@ class ProductsFirestore {
 
     return products.where((product) {
       final name = product.name.toLowerCase();
+      final brand = (product.brand ?? "").toLowerCase();
       final barcode = product.barcode ?? "";
 
       return name.contains(normalizedQuery) ||
+          brand.contains(normalizedQuery) ||
           barcode.contains(normalizedQuery);
     }).toList();
   }
 
-  // Filtrar por categoria
+  // Filtrar por categoria.
   Future<List<Product>> getProductsByCategory(
     String userId,
     String category,
@@ -60,23 +112,20 @@ class ProductsFirestore {
         .orderBy("name")
         .get();
 
-    return snapshot.docs.map((doc) {
-      return Product.fromMap(doc.data(), id: doc.id);
-    }).toList();
+    return _convertDocuments(snapshot);
   }
 
-  // Listar favoritos
+  // Listar favoritos.
   Future<List<Product>> getFavoriteProducts(String userId) async {
     final snapshot = await _productsCollection(userId)
         .where("isFavorite", isEqualTo: true)
+        .orderBy("name")
         .get();
 
-    return snapshot.docs.map((doc) {
-      return Product.fromMap(doc.data(), id: doc.id);
-    }).toList();
+    return _convertDocuments(snapshot);
   }
 
-  // Cadastrar produto
+  // Cadastrar produto.
   Future<void> addProduct(String userId, Product product) async {
     final barcode = product.barcode?.trim();
 
@@ -93,7 +142,7 @@ class ProductsFirestore {
     await _productsCollection(userId).add(product.toMap());
   }
 
-  // Atualizar produto
+  // Atualizar produto.
   Future<void> updateProduct(String userId, Product product) async {
     final barcode = product.barcode?.trim();
 
@@ -112,12 +161,12 @@ class ProductsFirestore {
     await _productsCollection(userId).doc(product.id).update(product.toMap());
   }
 
-  // Excluir produto
+  // Excluir produto.
   Future<void> deleteProduct(String userId, String productId) async {
     await _productsCollection(userId).doc(productId).delete();
   }
 
-  // Verificar código de barras duplicado
+  // Verificar código de barras duplicado.
   Future<bool> barcodeExists(
     String userId,
     String barcode, {
@@ -131,7 +180,7 @@ class ProductsFirestore {
     return snapshot.docs.any((doc) => doc.id != excludeProductId);
   }
 
-  // Alternar favorito
+  // Alternar favorito.
   Future<void> toggleFavorite(String userId, String productId) async {
     final reference = _productsCollection(userId).doc(productId);
 
@@ -151,7 +200,7 @@ class ProductsFirestore {
     });
   }
 
-  // Atualizar último preço pago
+  // Atualizar último preço pago.
   Future<void> updateLastPaidPrice({
     required String userId,
     required String productId,

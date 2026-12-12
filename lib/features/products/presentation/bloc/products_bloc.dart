@@ -10,7 +10,13 @@ class ProductsBloc extends Bloc<ProductsEvent, ProductsState> {
   ProductsBloc({required ProductsRepository repository})
     : _repository = repository,
       super(const ProductsState()) {
-    on<LoadProducts>(_onLoadProducts);
+    on<LoadProducts>(
+      _onLoadProducts,
+      transformer: (events, mapper) {
+        return events.distinct().asyncExpand(mapper);
+      },
+    );
+
     on<SearchProducts>(_onSearchProducts);
     on<FilterProductsByCategory>(_onFilterProductsByCategory);
     on<ToggleFavoritesFilter>(_onToggleFavoritesFilter);
@@ -23,7 +29,7 @@ class ProductsBloc extends Bloc<ProductsEvent, ProductsState> {
     on<ClearExternalProducts>(_onClearExternalProducts);
   }
 
-  // Carregar produtos do Firestore
+  // Carregar produtos do Firestore.
   Future<void> _onLoadProducts(
     LoadProducts event,
     Emitter<ProductsState> emit,
@@ -33,7 +39,13 @@ class ProductsBloc extends Bloc<ProductsEvent, ProductsState> {
     try {
       final products = await _repository.getProducts();
 
-      emit(state.copyWith(status: ProductsStatus.success, products: products));
+      emit(
+        state.copyWith(
+          status: ProductsStatus.success,
+          products: products,
+          clearError: true,
+        ),
+      );
     } catch (e) {
       emit(
         state.copyWith(
@@ -44,12 +56,12 @@ class ProductsBloc extends Bloc<ProductsEvent, ProductsState> {
     }
   }
 
-  // Pesquisar produtos cadastrados
+  // Pesquisar produtos cadastrados.
   void _onSearchProducts(SearchProducts event, Emitter<ProductsState> emit) {
     emit(state.copyWith(searchQuery: event.query));
   }
 
-  // Filtrar por categoria
+  // Filtrar por categoria.
   void _onFilterProductsByCategory(
     FilterProductsByCategory event,
     Emitter<ProductsState> emit,
@@ -62,7 +74,7 @@ class ProductsBloc extends Bloc<ProductsEvent, ProductsState> {
     );
   }
 
-  // Mostrar somente favoritos
+  // Mostrar somente favoritos.
   void _onToggleFavoritesFilter(
     ToggleFavoritesFilter event,
     Emitter<ProductsState> emit,
@@ -70,23 +82,27 @@ class ProductsBloc extends Bloc<ProductsEvent, ProductsState> {
     emit(state.copyWith(favoritesOnly: !state.favoritesOnly));
   }
 
-  // Alternar favorito de um produto
+  // Atualizar lista de produtos.
+  Future<void> _refreshProducts(Emitter<ProductsState> emit) async {
+    final products = await _repository.getProducts();
+
+    emit(
+      state.copyWith(
+        status: ProductsStatus.success,
+        products: products,
+        clearError: true,
+      ),
+    );
+  }
+
+  // Alternar favorito de um produto.
   Future<void> _onToggleProductFavorite(
     ToggleProductFavorite event,
     Emitter<ProductsState> emit,
   ) async {
     try {
       await _repository.toggleFavorite(event.productId);
-
-      final products = await _repository.getProducts();
-
-      emit(
-        state.copyWith(
-          status: ProductsStatus.success,
-          products: products,
-          clearError: true,
-        ),
-      );
+      await _refreshProducts(emit);
     } catch (e) {
       emit(
         state.copyWith(
@@ -97,23 +113,14 @@ class ProductsBloc extends Bloc<ProductsEvent, ProductsState> {
     }
   }
 
-  // Cadastrar produto
+  // Cadastrar produto.
   Future<void> _onAddProduct(
     AddProduct event,
     Emitter<ProductsState> emit,
   ) async {
     try {
       await _repository.addProduct(event.product);
-
-      final products = await _repository.getProducts();
-
-      emit(
-        state.copyWith(
-          status: ProductsStatus.success,
-          products: products,
-          clearError: true,
-        ),
-      );
+      await _refreshProducts(emit);
     } catch (e) {
       emit(
         state.copyWith(
@@ -124,23 +131,14 @@ class ProductsBloc extends Bloc<ProductsEvent, ProductsState> {
     }
   }
 
-  // Editar produto
+  // Editar produto.
   Future<void> _onUpdateProduct(
     UpdateProduct event,
     Emitter<ProductsState> emit,
   ) async {
     try {
       await _repository.updateProduct(event.product);
-
-      final products = await _repository.getProducts();
-
-      emit(
-        state.copyWith(
-          status: ProductsStatus.success,
-          products: products,
-          clearError: true,
-        ),
-      );
+      await _refreshProducts(emit);
     } catch (e) {
       emit(
         state.copyWith(
@@ -151,23 +149,14 @@ class ProductsBloc extends Bloc<ProductsEvent, ProductsState> {
     }
   }
 
-  // Excluir produto
+  // Excluir produto.
   Future<void> _onDeleteProduct(
     DeleteProduct event,
     Emitter<ProductsState> emit,
   ) async {
     try {
       await _repository.deleteProduct(event.productId);
-
-      final products = await _repository.getProducts();
-
-      emit(
-        state.copyWith(
-          status: ProductsStatus.success,
-          products: products,
-          clearError: true,
-        ),
-      );
+      await _refreshProducts(emit);
     } catch (e) {
       emit(
         state.copyWith(
@@ -178,7 +167,7 @@ class ProductsBloc extends Bloc<ProductsEvent, ProductsState> {
     }
   }
 
-  // Pesquisar na Open Food Facts pelo nome
+  // Pesquisar na Open Food Facts pelo nome.
   Future<void> _onSearchExternalProductsByName(
     SearchExternalProductsByName event,
     Emitter<ProductsState> emit,
@@ -200,7 +189,7 @@ class ProductsBloc extends Bloc<ProductsEvent, ProductsState> {
     }
   }
 
-  // Pesquisar na Open Food Facts pelo código de barras
+  // Pesquisar na Open Food Facts pelo código de barras.
   Future<void> _onSearchExternalProductByBarcode(
     SearchExternalProductByBarcode event,
     Emitter<ProductsState> emit,
@@ -227,7 +216,7 @@ class ProductsBloc extends Bloc<ProductsEvent, ProductsState> {
     }
   }
 
-  // Limpar resultados da pesquisa externa
+  // Limpar resultados da pesquisa externa.
   void _onClearExternalProducts(
     ClearExternalProducts event,
     Emitter<ProductsState> emit,

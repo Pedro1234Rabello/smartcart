@@ -23,12 +23,15 @@ class ProductsState {
     this.errorMessage,
   });
 
-  // Produtos que devem aparecer na tela após aplicar os filtros
   List<Product> get filteredProducts {
-    return products.where((product) {
+    final query = searchQuery.trim().toLowerCase();
+
+    final result = products.where((product) {
       final matchesSearch =
-          product.name.toLowerCase().contains(searchQuery.toLowerCase()) ||
-          (product.barcode ?? "").contains(searchQuery);
+          query.isEmpty ||
+          product.name.toLowerCase().contains(query) ||
+          (product.brand ?? "").toLowerCase().contains(query) ||
+          (product.barcode ?? "").contains(query);
 
       final matchesCategory =
           selectedCategory == null || product.category == selectedCategory;
@@ -37,6 +40,8 @@ class ProductsState {
 
       return matchesSearch && matchesCategory && matchesFavorite;
     }).toList();
+
+    return result;
   }
 
   ProductsState copyWith({

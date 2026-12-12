@@ -1,3 +1,5 @@
+import "package:cloud_firestore/cloud_firestore.dart";
+
 class Product {
   final String id;
   final String name;
@@ -33,6 +35,38 @@ class Product {
     required this.updatedAt,
   });
 
+  // Converter valores para String.
+  static String? _toNullableString(dynamic value) {
+    if (value == null) return null;
+
+    return value.toString();
+  }
+
+  // Converter valores para DateTime.
+  static DateTime? _toDateTime(dynamic value) {
+    if (value == null) return null;
+
+    if (value is Timestamp) {
+      return value.toDate();
+    }
+
+    if (value is DateTime) {
+      return value;
+    }
+
+    return DateTime.tryParse(value.toString());
+  }
+
+  // Converter informações nutricionais.
+  static Map<String, dynamic>? _toNutritionInfo(dynamic value) {
+    if (value is Map) {
+      return Map<String, dynamic>.from(value);
+    }
+
+    return null;
+  }
+
+  // Criar uma cópia do produto.
   Product copyWith({
     String? id,
     String? name,
@@ -69,6 +103,7 @@ class Product {
     );
   }
 
+  // Converter produto para Map.
   Map<String, dynamic> toMap() {
     return {
       "name": name,
@@ -88,31 +123,26 @@ class Product {
     };
   }
 
+  // Converter Map do Firestore para Product.
   factory Product.fromMap(Map<String, dynamic> map, {required String id}) {
     return Product(
       id: id,
-      name: map["name"] ?? "",
-      category: map["category"] ?? "Outros",
-      defaultUnit: map["defaultUnit"] ?? "un",
-      brand: map["brand"],
-      barcode: map["barcode"],
-      imageUrl: map["imageUrl"],
-      ingredients: map["ingredients"],
-      nutritionInfo: map["nutritionInfo"] == null
-          ? null
-          : Map<String, dynamic>.from(map["nutritionInfo"]),
-      isFavorite: map["isFavorite"] ?? false,
-      lastPaidPrice: (map["lastPaidPrice"] as num?)?.toDouble(),
-      lastPaidUnit: map["lastPaidUnit"],
-      lastPaidAt: map["lastPaidAt"] == null
-          ? null
-          : DateTime.tryParse(map["lastPaidAt"].toString()),
-      createdAt:
-          DateTime.tryParse(map["createdAt"]?.toString() ?? "") ??
-          DateTime.now(),
-      updatedAt:
-          DateTime.tryParse(map["updatedAt"]?.toString() ?? "") ??
-          DateTime.now(),
+      name: _toNullableString(map["name"]) ?? "",
+      category: _toNullableString(map["category"]) ?? "Outros",
+      defaultUnit: _toNullableString(map["defaultUnit"]) ?? "un",
+      brand: _toNullableString(map["brand"]),
+      barcode: _toNullableString(map["barcode"]),
+      imageUrl: _toNullableString(map["imageUrl"]),
+      ingredients: _toNullableString(map["ingredients"]),
+      nutritionInfo: _toNutritionInfo(map["nutritionInfo"]),
+      isFavorite: map["isFavorite"] == true,
+      lastPaidPrice: map["lastPaidPrice"] is num
+          ? (map["lastPaidPrice"] as num).toDouble()
+          : double.tryParse(map["lastPaidPrice"]?.toString() ?? ""),
+      lastPaidUnit: _toNullableString(map["lastPaidUnit"]),
+      lastPaidAt: _toDateTime(map["lastPaidAt"]),
+      createdAt: _toDateTime(map["createdAt"]) ?? DateTime.now(),
+      updatedAt: _toDateTime(map["updatedAt"]) ?? DateTime.now(),
     );
   }
 }
