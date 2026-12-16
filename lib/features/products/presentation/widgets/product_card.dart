@@ -1,5 +1,6 @@
 import "package:flutter/material.dart";
 
+import "../../../../app/theme/app_colors.dart";
 import "../../domain/entities/product.dart";
 
 class ProductCard extends StatelessWidget {
@@ -22,14 +23,12 @@ class ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const primaryColor = Color(0xFF4568F5);
-
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 12),
-      color: Colors.white,
+      color: AppColors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(17),
         side: BorderSide(color: Colors.grey.shade200),
       ),
       clipBehavior: Clip.antiAlias,
@@ -40,31 +39,39 @@ class ProductCard extends StatelessWidget {
           child: Row(
             children: [
               _buildImage(),
-              const SizedBox(width: 12),
+              const SizedBox(width: 13),
+
               Expanded(child: _buildInformation()),
+
+              const SizedBox(width: 4),
+
               Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
                     onPressed: onFavorite,
                     tooltip: product.isFavorite
                         ? "Remover dos favoritos"
                         : "Adicionar aos favoritos",
+                    visualDensity: VisualDensity.compact,
                     icon: Icon(
                       product.isFavorite
-                          ? Icons.favorite
-                          : Icons.favorite_border,
+                          ? Icons.favorite_rounded
+                          : Icons.favorite_border_rounded,
                       color: product.isFavorite
-                          ? Colors.red
-                          : Colors.grey.shade500,
+                          ? AppColors.error
+                          : AppColors.textSecondary,
                     ),
                   ),
+
                   if (onDelete != null)
                     IconButton(
                       onPressed: onDelete,
                       tooltip: "Excluir produto",
-                      icon: Icon(
-                        Icons.delete_outline,
-                        color: Colors.grey.shade500,
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        color: AppColors.textSecondary,
                       ),
                     ),
                 ],
@@ -81,12 +88,12 @@ class ProductCard extends StatelessWidget {
       width: 76,
       height: 76,
       decoration: BoxDecoration(
-        color: const Color(0xFFF5F7FC),
-        borderRadius: BorderRadius.circular(12),
+        color: AppColors.primaryLight,
+        borderRadius: BorderRadius.circular(13),
       ),
       child: product.imageUrl != null && product.imageUrl!.isNotEmpty
           ? ClipRRect(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(13),
               child: Image.network(
                 product.imageUrl!,
                 fit: BoxFit.contain,
@@ -104,7 +111,7 @@ class ProductCard extends StatelessWidget {
       child: Icon(
         Icons.shopping_basket_outlined,
         size: 34,
-        color: Color(0xFF4568F5),
+        color: AppColors.primary,
       ),
     );
   }
@@ -112,6 +119,7 @@ class ProductCard extends StatelessWidget {
   Widget _buildInformation() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           product.name,
@@ -119,40 +127,48 @@ class ProductCard extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             fontSize: 15,
-            fontWeight: FontWeight.w600,
-            color: Color(0xFF101820),
+            fontWeight: FontWeight.bold,
+            color: AppColors.darkBackground,
           ),
         ),
+
         if (product.brand != null && product.brand!.isNotEmpty) ...[
           const SizedBox(height: 3),
           Text(
             product.brand!,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+            ),
           ),
         ],
+
         const SizedBox(height: 5),
+
         Text(
           "${product.category} • ${product.defaultUnit}",
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
         ),
+
         const SizedBox(height: 7),
+
         if (product.lastPaidPrice != null)
           Text(
             "Último preço: ${_formatPrice(product.lastPaidPrice!)}",
             style: const TextStyle(
               fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF4568F5),
+              fontWeight: FontWeight.bold,
+              color: AppColors.primary,
             ),
           )
         else
-          Text(
+          const Text(
             "Sem histórico de preço",
-            style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),
       ],
     );

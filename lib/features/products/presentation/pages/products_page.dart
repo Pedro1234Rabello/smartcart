@@ -1,9 +1,11 @@
 import "package:flutter/material.dart";
 
+import "../../../../app/theme/app_colors.dart";
 import "../../domain/entities/product.dart";
 import "product_details_page.dart";
 import "product_form_page.dart";
 import "barcode_scanner_page.dart";
+import "products_page_components.dart";
 
 class ProductsPage extends StatefulWidget {
   final List<Product> products;
@@ -70,13 +72,15 @@ class _ProductsPageState extends State<ProductsPage> {
     return filtered;
   }
 
+  int get _favoriteCount =>
+      widget.products.where((product) => product.isFavorite).length;
+
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
   }
 
-  // Abre o formulário de cadastro ou edição.
   Future<void> _openForm({Product? product}) async {
     if (widget.onSave == null) return;
 
@@ -87,19 +91,16 @@ class _ProductsPageState extends State<ProductsPage> {
           product: product,
           onSave: widget.onSave,
           onScanBarcode: () async {
-            final barcode = await Navigator.push<String>(
+            return Navigator.push<String>(
               context,
               MaterialPageRoute(builder: (_) => const BarcodeScannerPage()),
             );
-
-            return barcode;
           },
         ),
       ),
     );
   }
 
-  // Abre os detalhes do produto.
   void _openDetails(Product product) {
     Navigator.push(
       context,
@@ -110,18 +111,13 @@ class _ProductsPageState extends State<ProductsPage> {
             Navigator.pop(context);
             _openForm(product: product);
           },
-          onToggleFavorite: () {
-            _toggleFavorite(product);
-          },
-          onDelete: () {
-            _deleteProduct(product);
-          },
+          onToggleFavorite: () => _toggleFavorite(product),
+          onDelete: () => _deleteProduct(product),
         ),
       ),
     );
   }
 
-  // Favoritar ou desfavoritar.
   Future<void> _toggleFavorite(Product product) async {
     if (widget.onToggleFavorite == null) return;
 
@@ -129,14 +125,10 @@ class _ProductsPageState extends State<ProductsPage> {
       await widget.onToggleFavorite!(product);
     } catch (e) {
       if (!mounted) return;
-
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text("Erro ao atualizar favorito: $e")));
+      _showMessage("Erro ao atualizar favorito: $e");
     }
   }
 
-  // Excluir produto.
   Future<void> _deleteProduct(Product product) async {
     if (widget.onDelete == null) return;
 
@@ -148,248 +140,153 @@ class _ProductsPageState extends State<ProductsPage> {
       Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
-
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text("Erro ao excluir produto: $e")));
+      _showMessage("Erro ao excluir produto: $e");
     }
   }
 
-  // Campo de pesquisa.
-  Widget _buildSearchField() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-      child: TextField(
-        controller: _searchController,
-        onChanged: (value) {
-          setState(() {
-            _searchQuery = value;
-          });
-        },
-        decoration: InputDecoration(
-          hintText: "Buscar produto...",
-          prefixIcon: const Icon(Icons.search),
-          suffixIcon: _searchQuery.isNotEmpty
-              ? IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () {
-                    _searchController.clear();
-
-                    setState(() {
-                      _searchQuery = "";
-                    });
-                  },
-                )
-              : null,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-        ),
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.darkBackground,
       ),
     );
   }
 
-  // Categorias.
-  Widget _buildCategories() {
-    return SizedBox(
-      height: 54,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: ChoiceChip(
-              label: const Text("Todas"),
-              selected: _selectedCategory == null,
-              onSelected: (_) {
-                setState(() {
-                  _selectedCategory = null;
-                });
-              },
-            ),
-          ),
-          ..._categories.map((category) {
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: ChoiceChip(
-                label: Text(category),
-                selected: _selectedCategory == category,
-                onSelected: (_) {
-                  setState(() {
-                    _selectedCategory = _selectedCategory == category
-                        ? null
-                        : category;
-                  });
-                },
-              ),
-            );
-          }),
-        ],
-      ),
-    );
+  void _clearFilters() {
+    _searchController.clear();
+
+    setState(() {
+      _searchQuery = "";
+      _selectedCategory = null;
+      _favoritesOnly = false;
+    });
   }
 
-  // Conteúdo principal.
-  Widget _buildContent(List<Product> products) {
+  Widget _buildContent() {
     if (widget.isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return ProductsPageComponents.loadingState();
     }
 
     if (widget.errorMessage != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(widget.errorMessage!, textAlign: TextAlign.center),
-        ),
-      );
+      return ProductsPageComponents.errorState(widget.errorMessage!);
     }
+
+    final products = _filteredProducts;
 
     if (products.isEmpty) {
-      return _buildEmptyState();
-    }
+      final hasFilters =
+          _searchQuery.isNotEmpty ||
+          _selectedCategory != null ||
+          _favoritesOnly;
 
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
-      itemCount: products.length,
-      itemBuilder: (context, index) {
-        final product = products[index];
-
-        return Card(
-          margin: const EdgeInsets.only(bottom: 10),
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 6,
-            ),
-            leading: _buildProductImage(product),
-            title: Text(
-              product.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(product.category),
-                Text("Unidade: ${product.defaultUnit}"),
-                if (product.brand != null && product.brand!.isNotEmpty)
-                  Text("Marca: ${product.brand}"),
-              ],
-            ),
-            trailing: IconButton(
-              icon: Icon(
-                product.isFavorite ? Icons.favorite : Icons.favorite_border,
-                color: product.isFavorite ? Colors.red : null,
-              ),
-              onPressed: widget.onToggleFavorite == null
-                  ? null
-                  : () => _toggleFavorite(product),
-            ),
-            onTap: () => _openDetails(product),
-          ),
-        );
-      },
-    );
-  }
-
-  // Imagem do produto.
-  Widget _buildProductImage(Product product) {
-    if (product.imageUrl != null && product.imageUrl!.isNotEmpty) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(10),
-        child: Image.network(
-          product.imageUrl!,
-          width: 52,
-          height: 52,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) {
-            return _imagePlaceholder();
-          },
-        ),
+      return ProductsPageComponents.emptyState(
+        hasFilters: hasFilters,
+        canAdd: widget.onSave != null,
+        onClearFilters: _clearFilters,
+        onAdd: () => _openForm(),
       );
     }
 
-    return _imagePlaceholder();
-  }
+    return Column(
+      children: [
+        ProductsPageComponents.sectionHeader(products.length),
+        Expanded(
+          child: ListView.separated(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+            itemCount: products.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 11),
+            itemBuilder: (context, index) {
+              final product = products[index];
 
-  Widget _imagePlaceholder() {
-    return Container(
-      width: 52,
-      height: 52,
-      decoration: BoxDecoration(
-        color: Colors.grey.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: const Icon(Icons.shopping_bag_outlined, size: 28),
-    );
-  }
-
-  // Estado vazio.
-  Widget _buildEmptyState() {
-    final hasFilters =
-        _searchQuery.isNotEmpty || _selectedCategory != null || _favoritesOnly;
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              hasFilters ? Icons.search_off : Icons.inventory_2_outlined,
-              size: 64,
-              color: Colors.grey,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              hasFilters
-                  ? "Nenhum produto encontrado"
-                  : "Nenhum produto cadastrado",
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              hasFilters
-                  ? "Tente alterar os filtros ou a pesquisa."
-                  : "Adicione produtos para organizar suas compras.",
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.grey),
-            ),
-          ],
+              return ProductsPageComponents.productCard(
+                product: product,
+                onTap: () => _openDetails(product),
+                onFavorite: widget.onToggleFavorite == null
+                    ? null
+                    : () => _toggleFavorite(product),
+              );
+            },
+          ),
         ),
-      ),
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text("Produtos"),
+        backgroundColor: AppColors.background,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: const Text(
+          "Produtos",
+          style: TextStyle(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.bold,
+            fontSize: 19,
+          ),
+        ),
         actions: [
           IconButton(
             tooltip: _favoritesOnly ? "Mostrar todos" : "Mostrar favoritos",
-            icon: Icon(_favoritesOnly ? Icons.favorite : Icons.favorite_border),
             onPressed: () {
               setState(() {
                 _favoritesOnly = !_favoritesOnly;
               });
             },
+            icon: Icon(
+              _favoritesOnly ? Icons.favorite : Icons.favorite_border,
+              color: _favoritesOnly ? AppColors.error : AppColors.primary,
+            ),
           ),
+          const SizedBox(width: 8),
         ],
       ),
       body: Column(
         children: [
-          _buildSearchField(),
-          _buildCategories(),
-          Expanded(child: _buildContent(_filteredProducts)),
+          ProductsPageComponents.header(
+            total: widget.products.length,
+            favorites: _favoriteCount,
+          ),
+          ProductsPageComponents.searchField(
+            controller: _searchController,
+            query: _searchQuery,
+            onChanged: (value) {
+              setState(() => _searchQuery = value);
+            },
+            onClear: () {
+              _searchController.clear();
+              setState(() => _searchQuery = "");
+            },
+          ),
+          const SizedBox(height: 15),
+          ProductsPageComponents.categories(
+            categories: _categories,
+            selectedCategory: _selectedCategory,
+            onSelected: (category) {
+              setState(() => _selectedCategory = category);
+            },
+          ),
+          Expanded(child: _buildContent()),
         ],
       ),
       floatingActionButton: widget.onSave == null
           ? null
-          : FloatingActionButton(
+          : FloatingActionButton.extended(
               heroTag: "products_fab",
               onPressed: () => _openForm(),
-              child: const Icon(Icons.add),
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              elevation: 4,
+              icon: const Icon(Icons.add),
+              label: const Text(
+                "Novo produto",
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
     );
   }
