@@ -5,6 +5,7 @@ import "package:flutter/material.dart";
 import "../../../../app/theme/app_colors.dart";
 import "../../shopping_item.dart";
 import "../../domain/entities/shopping_list.dart";
+import "../widgets/checkout_widget.dart";
 
 class CheckoutPage extends StatefulWidget {
   final ShoppingList shoppingList;
@@ -35,26 +36,20 @@ class _CheckoutPageState extends State<CheckoutPage> {
     super.dispose();
   }
 
-  List<ShoppingItem> get _purchasedItems {
-    return widget.shoppingList.items.where((item) => item.isPurchased).toList();
-  }
+  List<ShoppingItem> get _purchasedItems =>
+      widget.shoppingList.items.where((item) => item.isPurchased).toList();
 
-  List<ShoppingItem> get _pendingItems {
-    return widget.shoppingList.items
-        .where((item) => !item.isPurchased)
-        .toList();
-  }
+  List<ShoppingItem> get _pendingItems =>
+      widget.shoppingList.items.where((item) => !item.isPurchased).toList();
 
-  double get _total {
-    return _purchasedItems.fold(
-      0,
-      (total, item) => total + (item.subtotal ?? 0),
-    );
-  }
+  double get _total =>
+      _purchasedItems.fold(0, (total, item) => total + (item.subtotal ?? 0));
 
   String _formatCurrency(double value) {
     return "R\$ ${value.toStringAsFixed(2).replaceAll(".", ",")}";
   }
+
+  // VALIDAÇÃO DA COMPRA
 
   String? _validatePurchase() {
     if (_purchasedItems.isEmpty) {
@@ -82,61 +77,71 @@ class _CheckoutPageState extends State<CheckoutPage> {
     return null;
   }
 
+  // CONFIRMAÇÃO DA COMPRA
+
   Future<bool> _showConfirmation() async {
     return await showDialog<bool>(
           context: context,
           builder: (dialogContext) {
             return AlertDialog(
-              title: const Text("Finalizar compra"),
-              content: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text("Confira os dados antes de finalizar."),
-                    const SizedBox(height: 18),
-                    _buildSummaryRow(
-                      "Produtos comprados",
-                      _purchasedItems.length.toString(),
-                    ),
-                    const SizedBox(height: 10),
-                    _buildSummaryRow(
-                      "Produtos pendentes",
-                      _pendingItems.length.toString(),
-                    ),
-                    const Divider(height: 24),
-                    _buildSummaryRow(
-                      "Total real",
-                      _formatCurrency(_total),
-                      highlight: true,
-                    ),
-                    if (_pendingItems.isNotEmpty) ...[
-                      const SizedBox(height: 18),
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryLight,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Text(
-                          "Atenção: os produtos pendentes não "
-                          "serão registrados no histórico nem "
-                          "contabilizados nos gastos.",
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.primaryDark,
-                          ),
-                        ),
+              backgroundColor: AppColors.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(22),
+              ),
+              title: const Row(
+                children: [
+                  Icon(Icons.receipt_long_outlined, color: AppColors.primary),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      "Finalizar compra",
+                      style: TextStyle(
+                        color: AppColors.primaryDark,
+                        fontWeight: FontWeight.bold,
                       ),
-                    ],
+                    ),
+                  ),
+                ],
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    "Confira os dados antes de registrar sua compra.",
+                    style: TextStyle(color: AppColors.textSecondary),
+                  ),
+                  const SizedBox(height: 22),
+
+                  CheckoutSummaryRow(
+                    label: "Produtos comprados",
+                    value: _purchasedItems.length.toString(),
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  CheckoutSummaryRow(
+                    label: "Produtos pendentes",
+                    value: _pendingItems.length.toString(),
+                  ),
+
+                  const Divider(height: 28),
+
+                  CheckoutSummaryRow(
+                    label: "Total real",
+                    value: _formatCurrency(_total),
+                    highlight: true,
+                  ),
+
+                  if (_pendingItems.isNotEmpty) ...[
                     const SizedBox(height: 18),
-                    const Text(
-                      "Deseja confirmar a finalização?",
-                      style: TextStyle(fontWeight: FontWeight.w600),
+                    const CheckoutNotice(
+                      icon: Icons.info_outline,
+                      message: "Os produtos pendentes não serão registrados no histórico.",
                     ),
                   ],
-                ),
+                ],
               ),
+              actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
               actions: [
                 TextButton(
                   onPressed: () {
@@ -145,6 +150,13 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   child: const Text("Voltar"),
                 ),
                 FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
                   onPressed: () {
                     Navigator.pop(dialogContext, true);
                   },
@@ -156,6 +168,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
         ) ??
         false;
   }
+
+  // FINALIZAÇÃO E GRAVAÇÃO NO FIRESTORE
 
   Future<void> _finalizePurchase() async {
     if (_isFinalizing) return;
@@ -212,6 +226,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
         };
       }).toList();
 
+      final total = _total;
+      final itemsCount = _purchasedItems.length;
+
       await firestore.runTransaction((transaction) async {
         final listSnapshot = await transaction.get(listReference);
 
@@ -224,9 +241,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
           "name": widget.shoppingList.name,
           "supermarket": _supermarketController.text.trim(),
           "purchaseDate": FieldValue.serverTimestamp(),
-          "total": _total,
+          "total": total,
           "items": purchaseItems,
-          "itemsCount": _purchasedItems.length,
+          "itemsCount": itemsCount,
         });
 
         transaction.delete(listReference);
@@ -258,6 +275,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
     }
   }
 
+  // CONSTRUÇÃO DA TELA
+
   @override
   Widget build(BuildContext context) {
     final items = _purchasedItems;
@@ -265,7 +284,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text("Finalizar compra"),
+        title: const Text(
+          "Finalizar compra",
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 19),
+        ),
         backgroundColor: AppColors.background,
         foregroundColor: AppColors.primaryDark,
         elevation: 0,
@@ -275,292 +297,71 @@ class _CheckoutPageState extends State<CheckoutPage> {
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryLight,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(
-                          Icons.shopping_bag_outlined,
-                          color: AppColors.primary,
-                          size: 32,
-                        ),
-                        const SizedBox(height: 14),
-                        Text(
-                          widget.shoppingList.name,
-                          style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.primaryDark,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          "${items.length} produtos comprados",
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
+                  CheckoutHeader(
+                    listName: widget.shoppingList.name,
+                    itemCount: items.length,
                   ),
-                  const SizedBox(height: 22),
-                  const Text(
-                    "Supermercado",
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primaryDark,
-                    ),
+
+                  const SizedBox(height: 26),
+
+                  const CheckoutSectionTitle(
+                    title: "Local da compra",
+                    icon: Icons.store_outlined,
                   ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _supermarketController,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: InputDecoration(
-                      hintText: "Nome do supermercado (opcional)",
-                      prefixIcon: const Icon(Icons.store_outlined),
-                      filled: true,
-                      fillColor: AppColors.surface,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        "Produtos comprados",
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primaryDark,
-                        ),
-                      ),
-                      Text(
-                        "${items.length} itens",
-                        style: const TextStyle(color: AppColors.textSecondary),
-                      ),
-                    ],
-                  ),
+
                   const SizedBox(height: 12),
+
+                  CheckoutSupermarketField(controller: _supermarketController),
+
+                  const SizedBox(height: 28),
+
+                  CheckoutSectionTitle(
+                    title: "Produtos comprados",
+                    icon: Icons.shopping_basket_outlined,
+                    trailing: "${items.length} itens",
+                  ),
+
+                  const SizedBox(height: 14),
+
                   if (items.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 24),
-                      child: Center(
-                        child: Text(
-                          "Nenhum produto foi marcado como comprado.",
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: AppColors.textSecondary),
-                        ),
-                      ),
-                    )
+                    const CheckoutEmptyState()
                   else
-                    ...items.map(_buildProductCard),
+                    ...items.map(
+                      (item) => CheckoutProductCard(
+                        item: item,
+                        formatCurrency: _formatCurrency,
+                      ),
+                    ),
+
                   if (_pendingItems.isNotEmpty) ...[
-                    const SizedBox(height: 20),
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Icon(
-                            Icons.info_outline,
-                            color: AppColors.primary,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              "${_pendingItems.length} produtos pendentes "
-                              "não entrarão no histórico.",
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                    const SizedBox(height: 14),
+                    CheckoutNotice(
+                      icon: Icons.info_outline,
+                      message:
+                          "${_pendingItems.length} produtos pendentes não entrarão no histórico.",
                     ),
                   ],
-                  const SizedBox(height: 24),
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Column(
-                      children: [
-                        _buildSummaryRow(
-                          "Produtos comprados",
-                          items.length.toString(),
-                        ),
-                        const SizedBox(height: 12),
-                        _buildSummaryRow(
-                          "Produtos pendentes",
-                          _pendingItems.length.toString(),
-                        ),
-                        const Divider(height: 28),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Text(
-                              "Total real",
-                              style: TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.primaryDark,
-                              ),
-                            ),
-                            Text(
-                              _formatCurrency(_total),
-                              style: const TextStyle(
-                                fontSize: 21,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
+
+                  const SizedBox(height: 28),
+
+                  CheckoutTotalCard(
+                    purchasedCount: items.length,
+                    pendingCount: _pendingItems.length,
+                    total: _formatCurrency(_total),
                   ),
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: SizedBox(
-                width: double.infinity,
-                height: 54,
-                child: FilledButton.icon(
-                  onPressed: _isFinalizing ? null : _finalizePurchase,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: AppColors.primary.withValues(
-                      alpha: 0.5,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  icon: _isFinalizing
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Icon(Icons.check_circle_outline),
-                  label: Text(
-                    _isFinalizing ? "Finalizando..." : "Confirmar compra",
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
+
+            CheckoutBottomButton(
+              isFinalizing: _isFinalizing,
+              onPressed: _finalizePurchase,
             ),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildProductCard(ShoppingItem item) {
-    final price = item.unitPrice;
-    final subtotal = item.subtotal;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.check_circle, color: AppColors.primary),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.name,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.primaryDark,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  price == null
-                      ? "${item.quantity} ${item.unit} • Preço não informado"
-                      : "${item.quantity} ${item.unit} × "
-                            "${_formatCurrency(price)}",
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            subtotal == null ? "—" : _formatCurrency(subtotal),
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              color: AppColors.primary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSummaryRow(
-    String label,
-    String value, {
-    bool highlight = false,
-  }) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            color: highlight ? AppColors.primaryDark : AppColors.textSecondary,
-            fontWeight: highlight ? FontWeight.bold : FontWeight.normal,
-          ),
-        ),
-        Text(
-          value,
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: highlight ? AppColors.primary : AppColors.primaryDark,
-          ),
-        ),
-      ],
     );
   }
 }

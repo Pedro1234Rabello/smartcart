@@ -1,5 +1,6 @@
 import "dart:async";
 
+import "package:flutter/foundation.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 
 import "../../domain/entities/shopping_list.dart";
@@ -30,6 +31,8 @@ class ShoppingBloc extends Bloc<ShoppingEvent, ShoppingState> {
     ShoppingStarted event,
     Emitter<ShoppingState> emit,
   ) async {
+    debugPrint("INICIANDO OBSERVAÇÃO DAS LISTAS");
+
     emit(const ShoppingLoading());
 
     await _subscription?.cancel();
@@ -38,45 +41,50 @@ class ShoppingBloc extends Bloc<ShoppingEvent, ShoppingState> {
       _subscription = repository.watchLists().listen(
         (lists) {
           if (!isClosed) {
+            debugPrint("LISTAS RECEBIDAS: ${lists.length}");
             add(_ShoppingDataReceived(lists));
           }
         },
         onError: (error) {
           if (!isClosed) {
+            debugPrint("ERRO NO STREAM: $error");
             add(_ShoppingStreamFailed(error.toString()));
           }
         },
       );
-    } catch (error) {
+    } catch (error, stackTrace) {
+      debugPrint("ERRO AO INICIAR STREAM: $error");
+      debugPrint("$stackTrace");
+
       emit(ShoppingFailure(error.toString()));
     }
-  }
-
-  void _onDataReceived(
-    _ShoppingDataReceived event,
-    Emitter<ShoppingState> emit,
-  ) {
-    emit(ShoppingLoaded(lists: event.lists));
-  }
-
-  void _onStreamFailed(
-    _ShoppingStreamFailed event,
-    Emitter<ShoppingState> emit,
-  ) {
-    emit(ShoppingFailure(event.message));
   }
 
   Future<void> _onListCreated(
     ShoppingListCreated event,
     Emitter<ShoppingState> emit,
   ) async {
-    await _execute(() => repository.createList(event.shoppingList), emit);
+    debugPrint("1 - INICIANDO CRIAÇÃO DA LISTA");
+    debugPrint("NOME: ${event.shoppingList.name}");
+
+    try {
+      await repository.createList(event.shoppingList);
+
+      debugPrint("2 - LISTA SALVA NO FIRESTORE");
+    } catch (error, stackTrace) {
+      debugPrint("ERRO AO CRIAR LISTA: $error");
+      debugPrint("$stackTrace");
+
+      rethrow;
+    }
   }
 
   Future<void> _onListUpdated(
     ShoppingListUpdated event,
     Emitter<ShoppingState> emit,
   ) async {
+    debugPrint("ATUALIZANDO LISTA");
+
     await _execute(() => repository.updateList(event.shoppingList), emit);
   }
 
@@ -84,6 +92,8 @@ class ShoppingBloc extends Bloc<ShoppingEvent, ShoppingState> {
     ShoppingListDeleted event,
     Emitter<ShoppingState> emit,
   ) async {
+    debugPrint("EXCLUINDO LISTA");
+
     await _execute(() => repository.deleteList(event.listId), emit);
   }
 
@@ -91,6 +101,8 @@ class ShoppingBloc extends Bloc<ShoppingEvent, ShoppingState> {
     ShoppingItemAdded event,
     Emitter<ShoppingState> emit,
   ) async {
+    debugPrint("BLOC: ADICIONANDO PRODUTO");
+
     await _execute(() => repository.addItem(event.listId, event.item), emit);
   }
 
@@ -98,13 +110,28 @@ class ShoppingBloc extends Bloc<ShoppingEvent, ShoppingState> {
     ShoppingItemUpdated event,
     Emitter<ShoppingState> emit,
   ) async {
-    await _execute(() => repository.updateItem(event.listId, event.item), emit);
+    debugPrint("========== INÍCIO DA EDIÇÃO ==========");
+    debugPrint("LISTA: ${event.listId}");
+    debugPrint("PRODUTO: ${event.item.name}");
+    debugPrint("ID DO PRODUTO: ${event.item.id}");
+
+    await _execute(() async {
+      debugPrint("1 - CHAMANDO REPOSITÓRIO");
+
+      await repository.updateItem(event.listId, event.item);
+
+      debugPrint("2 - REPOSITÓRIO FINALIZOU A EDIÇÃO");
+    }, emit);
+
+    debugPrint("========== FIM DA EDIÇÃO ==========");
   }
 
   Future<void> _onItemDeleted(
     ShoppingItemDeleted event,
     Emitter<ShoppingState> emit,
   ) async {
+    debugPrint("BLOC: EXCLUINDO PRODUTO");
+
     await _execute(
       () => repository.deleteItem(event.listId, event.itemId),
       emit,
@@ -121,13 +148,32 @@ class ShoppingBloc extends Bloc<ShoppingEvent, ShoppingState> {
     );
   }
 
+  void _onDataReceived(
+    _ShoppingDataReceived event,
+    Emitter<ShoppingState> emit,
+  ) {
+    debugPrint("ATUALIZANDO ESTADO COM ${event.lists.length} LISTAS");
+
+    emit(ShoppingLoaded(lists: event.lists));
+  }
+
+  void _onStreamFailed(
+    _ShoppingStreamFailed event,
+    Emitter<ShoppingState> emit,
+  ) {
+    emit(ShoppingFailure(event.message));
+  }
+
   Future<void> _execute(
     Future<void> Function() action,
     Emitter<ShoppingState> emit,
   ) async {
     try {
       await action();
-    } catch (error) {
+    } catch (error, stackTrace) {
+      debugPrint("ERRO NA OPERAÇÃO: $error");
+      debugPrint("$stackTrace");
+
       final currentState = state;
 
       if (currentState is ShoppingLoaded) {
@@ -145,7 +191,10 @@ class ShoppingBloc extends Bloc<ShoppingEvent, ShoppingState> {
 
   @override
   Future<void> close() async {
+    debugPrint("ENCERRANDO SHOPPING BLOC");
+
     await _subscription?.cancel();
+
     return super.close();
   }
 }

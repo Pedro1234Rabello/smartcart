@@ -9,7 +9,9 @@ import "../bloc/shopping_event.dart";
 import "../bloc/shopping_state.dart";
 import "../widgets/shopping_item_tile.dart";
 import "../widgets/shopping_totals.dart";
+import "../widgets/shopping_list_details_widgets.dart";
 import "checkout_page.dart";
+import "shopping_list_dialogs.dart";
 
 class ShoppingListDetailsPage extends StatefulWidget {
   final String listId;
@@ -37,264 +39,80 @@ class _ShoppingListDetailsPageState extends State<ShoppingListDetailsPage> {
     "Carnes",
   ];
 
+  // =====================================================
+  // ADICIONAR OU EDITAR PRODUTO
+  // =====================================================
+
   Future<void> _showItemDialog(
     BuildContext context, {
     required String listId,
     ShoppingItem? item,
   }) async {
-    final nameController = TextEditingController(text: item?.name ?? "");
-
-    final quantityController = TextEditingController(
-      text: (item?.quantity ?? 1).toString(),
-    );
-
-    final priceController = TextEditingController(
-      text: (item?.unitPrice ?? 0).toStringAsFixed(2),
-    );
-
-    String selectedUnit = item?.unit ?? "un";
-    String selectedCategory = item?.category ?? "Outros";
-
-    final result = await showDialog<bool>(
+    final result = await showDialog<ShoppingItem>(
       context: context,
       builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: Text(
-                item == null ? "Adicionar produto" : "Editar produto",
-              ),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextField(
-                      controller: nameController,
-                      autofocus: true,
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(
-                        labelText: "Nome do produto",
-                        hintText: "Ex.: Leite",
-                        prefixIcon: Icon(Icons.shopping_bag_outlined),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          flex: 2,
-                          child: TextField(
-                            controller: quantityController,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            decoration: const InputDecoration(
-                              labelText: "Quantidade",
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: DropdownButtonFormField<String>(
-                            value: selectedUnit,
-                            decoration: const InputDecoration(
-                              labelText: "Unidade",
-                            ),
-                            items: units.map((unit) {
-                              return DropdownMenuItem(
-                                value: unit,
-                                child: Text(unit),
-                              );
-                            }).toList(),
-                            onChanged: (value) {
-                              if (value != null) {
-                                setDialogState(() {
-                                  selectedUnit = value;
-                                });
-                              }
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    TextField(
-                      controller: priceController,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: const InputDecoration(
-                        labelText: "Preço por unidade (R\$)",
-                        hintText: "0,00",
-                        prefixIcon: Icon(Icons.attach_money),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    DropdownButtonFormField<String>(
-                      value: selectedCategory,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: "Categoria",
-                        prefixIcon: Icon(Icons.category_outlined),
-                      ),
-                      items: categories.map((category) {
-                        return DropdownMenuItem(
-                          value: category,
-                          child: Text(category),
-                        );
-                      }).toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          setDialogState(() {
-                            selectedCategory = value;
-                          });
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, false),
-                  child: const Text("Cancelar"),
-                ),
-                FilledButton(
-                  onPressed: () {
-                    final quantity = double.tryParse(
-                      quantityController.text.trim().replaceAll(",", "."),
-                    );
-
-                    final price = double.tryParse(
-                      priceController.text.trim().replaceAll(",", "."),
-                    );
-
-                    if (nameController.text.trim().isEmpty ||
-                        quantity == null ||
-                        quantity <= 0 ||
-                        price == null ||
-                        price < 0) {
-                      return;
-                    }
-
-                    Navigator.pop(dialogContext, true);
-                  },
-                  child: const Text("Salvar"),
-                ),
-              ],
-            );
-          },
+        return ShoppingItemDialog(
+          item: item,
+          units: units,
+          categories: categories,
         );
       },
     );
 
-    if (result == true && context.mounted) {
-      final quantity = double.parse(
-        quantityController.text.trim().replaceAll(",", "."),
-      );
+    if (!mounted || result == null) return;
 
-      final price = double.parse(
-        priceController.text.trim().replaceAll(",", "."),
-      );
+    final bloc = context.read<ShoppingBloc>();
 
-      final newItem = ShoppingItem(
-        id: item?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
-        name: nameController.text.trim(),
-        quantity: quantity,
-        unit: selectedUnit,
-        unitPrice: price,
-        category: selectedCategory,
-        isPurchased: item?.isPurchased ?? false,
-      );
-
-      if (item == null) {
-        context.read<ShoppingBloc>().add(
-          ShoppingItemAdded(listId: listId, item: newItem),
-        );
-      } else {
-        context.read<ShoppingBloc>().add(
-          ShoppingItemUpdated(listId: listId, item: newItem),
-        );
-      }
+    if (item == null) {
+      bloc.add(ShoppingItemAdded(listId: listId, item: result));
+    } else {
+      bloc.add(ShoppingItemUpdated(listId: listId, item: result));
     }
-
-    nameController.dispose();
-    quantityController.dispose();
-    priceController.dispose();
   }
+
+  // =====================================================
+  // EDITAR SUPERMERCADO
+  // =====================================================
 
   Future<void> _showSupermarketDialog(
     BuildContext context,
     ShoppingList list,
   ) async {
-    final controller = TextEditingController(text: list.supermarket);
-
-    final result = await showDialog<bool>(
+    final result = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text("Supermercado"),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(
-            labelText: "Nome do supermercado",
-            hintText: "Ex.: Supermercado Central",
-            prefixIcon: Icon(Icons.store_outlined),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text("Cancelar"),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text("Salvar"),
-          ),
-        ],
-      ),
+      builder: (dialogContext) {
+        return SupermarketDialog(initialValue: list.supermarket);
+      },
     );
 
-    if (result == true && context.mounted) {
-      context.read<ShoppingBloc>().add(
-        ShoppingListUpdated(list.copyWith(supermarket: controller.text.trim())),
-      );
-    }
+    if (!mounted || result == null) return;
 
-    controller.dispose();
+    context.read<ShoppingBloc>().add(
+      ShoppingListUpdated(list.copyWith(supermarket: result)),
+    );
   }
+
+  // =====================================================
+  // EXCLUIR PRODUTO
+  // =====================================================
 
   Future<void> _confirmDelete(
     BuildContext context,
     String listId,
     ShoppingItem item,
   ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text("Excluir produto?"),
-        content: Text('Deseja remover "${item.name}" da lista?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text("Cancelar"),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text("Excluir"),
-          ),
-        ],
-      ),
-    );
+    final confirmed = await showDeleteItemConfirmation(context, item.name);
 
-    if (confirmed == true && context.mounted) {
+    if (confirmed && mounted) {
       context.read<ShoppingBloc>().add(
         ShoppingItemDeleted(listId: listId, itemId: item.id),
       );
     }
   }
+
+  // =====================================================
+  // MARCAR PRODUTO COMO COMPRADO
+  // =====================================================
 
   void _togglePurchased(
     BuildContext context,
@@ -306,18 +124,29 @@ class _ShoppingListDetailsPageState extends State<ShoppingListDetailsPage> {
     );
   }
 
+  // =====================================================
+  // CONSTRUIR PRODUTO
+  // =====================================================
+
   Widget _buildItem(
     BuildContext context,
     ShoppingList list,
     ShoppingItem item,
   ) {
-    return ShoppingItemTile(
-      item: item,
-      onToggle: () => _togglePurchased(context, list, item),
-      onEdit: () => _showItemDialog(context, listId: list.id, item: item),
-      onDelete: () => _confirmDelete(context, list.id, item),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: ShoppingItemTile(
+        item: item,
+        onToggle: () => _togglePurchased(context, list, item),
+        onEdit: () => _showItemDialog(context, listId: list.id, item: item),
+        onDelete: () => _confirmDelete(context, list.id, item),
+      ),
     );
   }
+
+  // =====================================================
+  // AGRUPAR PRODUTOS
+  // =====================================================
 
   Widget _buildProducts(
     BuildContext context,
@@ -347,34 +176,9 @@ class _ShoppingListDetailsPageState extends State<ShoppingListDetailsPage> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 12, bottom: 10),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.category_outlined,
-                    size: 17,
-                    color: AppColors.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    category,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                      color: AppColors.primaryDark,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    "(${categoryItems.length})",
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
+            ShoppingCategoryHeader(
+              category: category,
+              itemCount: categoryItems.length,
             ),
             ...categoryItems.map((item) => _buildItem(context, list, item)),
           ],
@@ -383,37 +187,53 @@ class _ShoppingListDetailsPageState extends State<ShoppingListDetailsPage> {
     );
   }
 
+  // =====================================================
+  // FINALIZAR COMPRA
+  // =====================================================
+
   Future<void> _openCheckout(BuildContext context, ShoppingList list) async {
     final result = await Navigator.push<bool>(
       context,
       MaterialPageRoute(builder: (_) => CheckoutPage(shoppingList: list)),
     );
 
-    if (result == true && context.mounted) {
+    if (result == true && mounted) {
       context.read<ShoppingBloc>().add(const ShoppingStarted());
 
       Navigator.pop(context);
     }
   }
 
+  // =====================================================
+  // CONSTRUIR TELA
+  // =====================================================
+
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<ShoppingBloc, ShoppingState>(
       builder: (context, state) {
+        // CARREGAMENTO
+
         if (state is ShoppingLoading || state is ShoppingInitial) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
+          return const ShoppingListLoading();
         }
+
+        // ERRO DE CARREGAMENTO
 
         if (state is! ShoppingLoaded) {
           return Scaffold(
-            appBar: AppBar(),
+            backgroundColor: AppColors.background,
+            appBar: AppBar(backgroundColor: AppColors.background),
             body: const Center(
-              child: Text("Não foi possível carregar a lista."),
+              child: Text(
+                "Não foi possível carregar a lista.",
+                style: TextStyle(color: AppColors.textSecondary),
+              ),
             ),
           );
         }
+
+        // LOCALIZAR LISTA
 
         ShoppingList? shoppingList;
 
@@ -424,14 +244,24 @@ class _ShoppingListDetailsPageState extends State<ShoppingListDetailsPage> {
           }
         }
 
+        // LISTA NÃO ENCONTRADA
+
         if (shoppingList == null) {
           return Scaffold(
-            appBar: AppBar(),
-            body: const Center(child: Text("Esta lista não foi encontrada.")),
+            backgroundColor: AppColors.background,
+            appBar: AppBar(backgroundColor: AppColors.background),
+            body: const Center(
+              child: Text(
+                "Esta lista não foi encontrada.",
+                style: TextStyle(color: AppColors.textSecondary),
+              ),
+            ),
           );
         }
 
         final list = shoppingList;
+
+        // SEPARAR PRODUTOS
 
         final pendingItems = list.items
             .where((item) => !item.isPurchased)
@@ -443,220 +273,226 @@ class _ShoppingListDetailsPageState extends State<ShoppingListDetailsPage> {
 
         return Scaffold(
           backgroundColor: AppColors.background,
+
+          // APP BAR
           appBar: AppBar(
             backgroundColor: AppColors.background,
-            title: Text(
-              list.name,
-              style: const TextStyle(fontWeight: FontWeight.bold),
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            title: const Text(
+              "Minha lista",
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textPrimary,
+              ),
             ),
             actions: [
               IconButton(
                 tooltip: "Editar supermercado",
-                onPressed: () => _showSupermarketDialog(context, list),
-                icon: const Icon(Icons.store_outlined),
+                onPressed: () {
+                  _showSupermarketDialog(context, list);
+                },
+                icon: const Icon(
+                  Icons.store_outlined,
+                  color: AppColors.primary,
+                ),
               ),
+              const SizedBox(width: 6),
             ],
           ),
+
+          // BOTÃO ADICIONAR PRODUTO
           floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => _showItemDialog(context, listId: list.id),
+            onPressed: () {
+              _showItemDialog(context, listId: list.id);
+            },
             backgroundColor: AppColors.primary,
             foregroundColor: Colors.white,
+            elevation: 3,
             icon: const Icon(Icons.add),
-            label: const Text("Adicionar produto"),
+            label: const Text(
+              "Adicionar produto",
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
+
+          // BOTÃO FINALIZAR COMPRA
           bottomNavigationBar: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 12,
+                    offset: const Offset(0, -3),
+                  ),
+                ],
+              ),
               child: SizedBox(
-                height: 52,
+                height: 54,
                 child: FilledButton.icon(
                   onPressed: purchasedItems.isEmpty
                       ? null
                       : () => _openCheckout(context, list),
-                  icon: const Icon(Icons.check_circle_outline),
-                  label: const Text("Finalizar compra"),
+                  icon: const Icon(Icons.check_circle_outline, size: 20),
+                  label: const Text(
+                    "Finalizar compra",
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                  ),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                     disabledBackgroundColor: AppColors.primary.withValues(
-                      alpha: 0.3,
+                      alpha: 0.25,
+                    ),
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(15),
                     ),
                   ),
                 ),
               ),
             ),
           ),
+
+          // CONTEÚDO DA TELA
           body: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
             children: [
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(
-                      Icons.shopping_basket_outlined,
-                      color: AppColors.primary,
-                      size: 28,
+              // CABEÇALHO
+
+              ShoppingListHeader(
+                list: list,
+                onEditSupermarket: () {
+                  _showSupermarketDialog(context, list);
+                },
+              ),
+
+              const SizedBox(height: 18),
+
+              // TOTAIS
+              ShoppingTotals(shoppingList: list),
+
+              const SizedBox(height: 26),
+
+              // TÍTULO DOS PRODUTOS
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      "Produtos",
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      list.name,
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryLight,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      "${list.items.length} itens",
                       style: const TextStyle(
-                        fontSize: 20,
+                        fontSize: 12,
                         fontWeight: FontWeight.bold,
                         color: AppColors.primaryDark,
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.store_outlined,
-                          size: 16,
-                          color: AppColors.textSecondary,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            list.supermarket.isEmpty
-                                ? "Supermercado não informado"
-                                : list.supermarket,
-                            style: const TextStyle(
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () =>
-                              _showSupermarketDialog(context, list),
-                          child: const Text("Editar"),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      "${list.purchasedItemsCount} de ${list.items.length} produtos comprados",
-                      style: const TextStyle(
-                        color: AppColors.primaryDark,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(20),
-                      child: LinearProgressIndicator(
-                        value: list.progress.clamp(0.0, 1.0),
-                        minHeight: 8,
-                        backgroundColor: Colors.white,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 20),
-
-              ShoppingTotals(shoppingList: list),
-
-              const SizedBox(height: 24),
-
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    "Produtos",
-                    style: TextStyle(
-                      fontSize: 19,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  Text(
-                    "${list.items.length} itens",
-                    style: const TextStyle(color: AppColors.textSecondary),
                   ),
                 ],
               ),
 
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
 
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text(
-                  "Agrupar por categoria",
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+              // AGRUPAMENTO POR CATEGORIA
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 4,
                 ),
-                secondary: const Icon(Icons.sort, color: AppColors.primary),
-                value: _groupByCategory,
-                activeTrackColor: AppColors.primary,
-                onChanged: (value) {
-                  setState(() {
-                    _groupByCategory = value;
-                  });
-                },
-              ),
-
-              const SizedBox(height: 12),
-
-              if (list.items.isEmpty)
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(16),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryLight,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: const Icon(
+                      Icons.sort,
+                      color: AppColors.primary,
+                      size: 20,
+                    ),
                   ),
-                  child: const Column(
-                    children: [
-                      Icon(
-                        Icons.shopping_basket_outlined,
-                        size: 42,
-                        color: AppColors.textSecondary,
-                      ),
-                      SizedBox(height: 12),
-                      Text(
-                        "Sua lista está vazia",
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      SizedBox(height: 6),
-                      Text(
-                        "Adicione produtos para começar suas compras.",
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: AppColors.textSecondary),
-                      ),
-                    ],
-                  ),
-                )
-              else ...[
-                if (pendingItems.isNotEmpty) ...[
-                  Text(
-                    "Pendentes (${pendingItems.length})",
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
+                  title: const Text(
+                    "Agrupar por categoria",
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
                       color: AppColors.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  subtitle: const Text(
+                    "Organizar produtos por tipo",
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  value: _groupByCategory,
+                  activeTrackColor: AppColors.primary,
+                  onChanged: (value) {
+                    setState(() {
+                      _groupByCategory = value;
+                    });
+                  },
+                ),
+              ),
+
+              const SizedBox(height: 18),
+
+              // PRODUTOS
+              if (list.items.isEmpty)
+                const ShoppingListEmptyState()
+              else ...[
+                // PENDENTES
+
+                if (pendingItems.isNotEmpty) ...[
+                  ShoppingSectionTitle(
+                    title: "Pendentes",
+                    count: pendingItems.length,
+                    icon: Icons.shopping_cart_outlined,
+                  ),
+
                   _buildProducts(context, list, pendingItems),
                 ],
 
+                // COMPRADOS
                 if (purchasedItems.isNotEmpty) ...[
-                  const SizedBox(height: 22),
-                  Text(
-                    "Comprados (${purchasedItems.length})",
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
-                    ),
+                  const SizedBox(height: 20),
+
+                  ShoppingSectionTitle(
+                    title: "Comprados",
+                    count: purchasedItems.length,
+                    icon: Icons.check_circle_outline,
+                    color: AppColors.primary,
                   ),
-                  const SizedBox(height: 8),
+
                   _buildProducts(context, list, purchasedItems),
                 ],
               ],

@@ -1,9 +1,10 @@
 import "package:cloud_firestore/cloud_firestore.dart";
 import "package:firebase_auth/firebase_auth.dart";
+import "package:flutter/foundation.dart";
 
-import "../../shopping_item.dart";
 import "../../domain/entities/shopping_list.dart";
-import "../repositories/shopping_repository.dart";
+import "../../shopping_item.dart";
+import "shopping_repository.dart";
 
 class ShoppingRepositoryImpl implements ShoppingRepository {
   final FirebaseFirestore firestore;
@@ -26,71 +27,131 @@ class ShoppingRepositoryImpl implements ShoppingRepository {
         .collection("shopping_lists");
   }
 
-  @override
   Stream<List<ShoppingList>> watchLists() {
+    debugPrint("PRODUTOS: iniciando consulta ao Firestore");
+
     return _listsCollection
         .orderBy("createdAt", descending: true)
         .snapshots()
         .map((snapshot) {
+          debugPrint("FIRESTORE: ${snapshot.docs.length} listas recebidas");
+
           return snapshot.docs.map((doc) {
             return ShoppingList.fromMap(doc.id, doc.data());
           }).toList();
         });
   }
 
-  @override
   Future<void> createList(ShoppingList shoppingList) async {
+    debugPrint("REPOSITÓRIO: criando lista ${shoppingList.name}");
+
     await _listsCollection.doc(shoppingList.id).set(shoppingList.toMap());
+
+    debugPrint("REPOSITÓRIO: lista criada");
   }
 
-  @override
   Future<void> updateList(ShoppingList shoppingList) async {
+    debugPrint("REPOSITÓRIO: atualizando lista");
+
     await _listsCollection.doc(shoppingList.id).update({
       "name": shoppingList.name,
       "supermarket": shoppingList.supermarket,
     });
+
+    debugPrint("REPOSITÓRIO: lista atualizada");
   }
 
-  @override
   Future<void> deleteList(String listId) async {
     await _listsCollection.doc(listId).delete();
   }
 
   Future<ShoppingList> _getList(String listId) async {
+    debugPrint("BUSCANDO LISTA: $listId");
+
     final snapshot = await _listsCollection.doc(listId).get();
 
     if (!snapshot.exists || snapshot.data() == null) {
       throw Exception("Lista não encontrada.");
     }
 
+    debugPrint("LISTA ENCONTRADA: $listId");
+
     return ShoppingList.fromMap(snapshot.id, snapshot.data()!);
   }
 
   Future<void> _saveItems(String listId, List<ShoppingItem> items) async {
+    debugPrint("SALVANDO ${items.length} PRODUTOS");
+
     await _listsCollection.doc(listId).update({
       "items": items.map((item) => item.toMap()).toList(),
     });
+
+    debugPrint("PRODUTOS SALVOS NO FIRESTORE");
   }
 
-  @override
   Future<void> addItem(String listId, ShoppingItem item) async {
+    debugPrint("REPOSITÓRIO: adicionando ${item.name}");
+
     final list = await _getList(listId);
 
     await _saveItems(listId, [...list.items, item]);
   }
 
-  @override
   Future<void> updateItem(String listId, ShoppingItem item) async {
-    final list = await _getList(listId);
+    final stopwatch = Stopwatch()..start();
 
-    final updatedItems = list.items.map((currentItem) {
-      return currentItem.id == item.id ? item : currentItem;
-    }).toList();
+    debugPrint("========== UPDATE ITEM ==========");
+    debugPrint("PRODUTO: ${item.name}");
+    debugPrint("ID: ${item.id}");
 
-    await _saveItems(listId, updatedItems);
+    try {
+      debugPrint("1 - BUSCANDO LISTA");
+
+      final list = await _getList(listId);
+
+      debugPrint("2 - LISTA ENCONTRADA: ${stopwatch.elapsedMilliseconds} ms");
+
+      final itemExists = list.items.any(
+        (currentItem) => currentItem.id == item.id,
+      );
+
+      debugPrint("3 - PRODUTO ENCONTRADO: $itemExists");
+
+      if (!itemExists) {
+        throw Exception("Produto não encontrado na lista.");
+      }
+
+      final updatedItems = list.items.map((currentItem) {
+        if (currentItem.id == item.id) {
+          return item;
+        }
+
+        return currentItem;
+      }).toList();
+
+      debugPrint("4 - PRODUTOS ATUALIZADOS: ${updatedItems.length}");
+
+      debugPrint("5 - INICIANDO GRAVAÇÃO");
+
+      await _saveItems(listId, updatedItems);
+
+      debugPrint("6 - GRAVAÇÃO CONCLUÍDA: ${stopwatch.elapsedMilliseconds} ms");
+    } catch (error, stackTrace) {
+      debugPrint("ERRO UPDATE ITEM: $error");
+      debugPrint("$stackTrace");
+
+      rethrow;
+    } finally {
+      stopwatch.stop();
+
+      debugPrint(
+        "TEMPO TOTAL UPDATE ITEM: ${stopwatch.elapsedMilliseconds} ms",
+      );
+
+      debugPrint("========== FIM UPDATE ITEM ==========");
+    }
   }
 
-  @override
   Future<void> deleteItem(String listId, String itemId) async {
     final list = await _getList(listId);
 
@@ -99,7 +160,6 @@ class ShoppingRepositoryImpl implements ShoppingRepository {
     await _saveItems(listId, updatedItems);
   }
 
-  @override
   Future<void> toggleItemPurchased(String listId, String itemId) async {
     final list = await _getList(listId);
 
