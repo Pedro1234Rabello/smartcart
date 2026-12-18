@@ -8,11 +8,13 @@ class AuthState extends Equatable {
   final AuthStatus status;
   final AuthUser? user;
   final String? errorMessage;
+  final String? successMessage;
 
   const AuthState({
     this.status = AuthStatus.initial,
     this.user,
     this.errorMessage,
+    this.successMessage,
   });
 
   @override
@@ -23,5 +25,6 @@ class AuthState extends Equatable {
     user?.email,
     user?.photoUrl,
     errorMessage,
+    successMessage,
   ];
 }

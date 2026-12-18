@@ -60,6 +60,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
       if (item.quantity <= 0) {
         return "A quantidade de ${item.name} precisa ser maior que zero.";
       }
+      if (["un", "pacote", "caixa"].contains(item.unit) &&
+          item.quantity != item.quantity.truncateToDouble()) {
+        return "A quantidade de ${item.name} deve ser inteira para ${item.unit}.";
+      }
 
       if (item.unit.trim().isEmpty) {
         return "Informe a unidade do produto ${item.name}.";
@@ -216,6 +220,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
       final purchaseItems = _purchasedItems.map((item) {
         return {
           "id": item.id,
+          "productId": item.productId,
+          "brand": item.brand,
+          "imageUrl": item.imageUrl,
           "name": item.name,
           "quantity": item.quantity,
           "unit": item.unit,
@@ -236,6 +243,17 @@ class _CheckoutPageState extends State<CheckoutPage> {
           throw Exception("Esta lista já foi finalizada ou não existe mais.");
         }
 
+        final linkedItems = _purchasedItems
+            .where((item) => item.productId != null)
+            .toList();
+        final productReferences = linkedItems
+            .map((item) => userReference.collection("products").doc(item.productId))
+            .toList();
+        final productSnapshots = <DocumentSnapshot<Map<String, dynamic>>>[];
+        for (final reference in productReferences) {
+          productSnapshots.add(await transaction.get(reference));
+        }
+
         transaction.set(historyReference, {
           "originalListId": widget.shoppingList.id,
           "name": widget.shoppingList.name,
@@ -245,6 +263,18 @@ class _CheckoutPageState extends State<CheckoutPage> {
           "items": purchaseItems,
           "itemsCount": itemsCount,
         });
+
+        for (var index = 0; index < linkedItems.length; index++) {
+          final item = linkedItems[index];
+          if (productSnapshots[index].exists) {
+            transaction.update(productReferences[index], {
+              "lastPaidPrice": item.unitPrice,
+              "lastPaidUnit": item.unit,
+              "lastPaidAt": FieldValue.serverTimestamp(),
+              "updatedAt": FieldValue.serverTimestamp(),
+            });
+          }
+        }
 
         transaction.delete(listReference);
       });

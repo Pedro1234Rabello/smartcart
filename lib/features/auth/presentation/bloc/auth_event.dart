@@ -63,6 +63,24 @@ class AuthProfilePhotoUpdateRequested extends AuthEvent {
   List<Object?> get props => [photoBytes, photoContentType];
 }
 
+class AuthDisplayNameUpdateRequested extends AuthEvent {
+  final String name;
+  const AuthDisplayNameUpdateRequested(this.name);
+  @override
+  List<Object?> get props => [name];
+}
+
+class AuthPasswordChangeRequested extends AuthEvent {
+  final String currentPassword;
+  final String newPassword;
+  const AuthPasswordChangeRequested({
+    required this.currentPassword,
+    required this.newPassword,
+  });
+  @override
+  List<Object?> get props => [currentPassword, newPassword];
+}
+
 class AuthLogoutRequested extends AuthEvent {
   const AuthLogoutRequested();
 }
@@ -73,5 +91,5 @@ class AuthStatusChanged extends AuthEvent {
   const AuthStatusChanged(this.user);
 
   @override
-  List<Object?> get props => [user?.uid, user?.photoUrl];
+  List<Object?> get props => [user?.uid, user?.name, user?.email, user?.photoUrl];
 }

@@ -37,13 +37,15 @@ class _ProductFormPageState extends State<ProductFormPage> {
   late final TextEditingController _price;
 
   final List<String> _categories = [
-    "Alimentos",
-    "Bebidas",
-    "Higiene",
-    "Limpeza",
     "Hortifruti",
+    "Mercearia",
+    "Carnes e peixes",
     "Laticínios",
-    "Carnes",
+    "Padaria",
+    "Bebidas",
+    "Congelados",
+    "Higiene pessoal",
+    "Limpeza",
     "Outros",
   ];
 

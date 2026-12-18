@@ -132,6 +132,35 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<AuthUser> updateDisplayName(String name) async {
+    final user = _firebaseAuth.currentUser;
+    if (user == null) throw Exception("Nenhum usuário está conectado.");
+    await user.updateDisplayName(name.trim());
+    await user.reload();
+    final updatedUser = _firebaseAuth.currentUser;
+    if (updatedUser == null) throw Exception("Não foi possível atualizar o perfil.");
+    return _mapUser(updatedUser);
+  }
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final user = _firebaseAuth.currentUser;
+    final email = user?.email;
+    if (user == null || email == null) {
+      throw Exception("Nenhum usuário está conectado.");
+    }
+    final credential = firebase.EmailAuthProvider.credential(
+      email: email,
+      password: currentPassword,
+    );
+    await user.reauthenticateWithCredential(credential);
+    await user.updatePassword(newPassword);
+  }
+
+  @override
   Future<void> signOut() async {
     await _firebaseAuth.signOut();
   }

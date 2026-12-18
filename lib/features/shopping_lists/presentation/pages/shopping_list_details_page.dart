@@ -1,7 +1,11 @@
+import "package:cloud_firestore/cloud_firestore.dart";
+import "package:firebase_auth/firebase_auth.dart";
 import "package:flutter/material.dart";
 import "package:flutter_bloc/flutter_bloc.dart";
 
 import "../../../../app/theme/app_colors.dart";
+import "../../../products/data/datasources/products_firestore.dart";
+import "../../../products/domain/entities/product.dart";
 import "../../shopping_item.dart";
 import "../../domain/entities/shopping_list.dart";
 import "../bloc/shopping_bloc.dart";
@@ -29,14 +33,16 @@ class _ShoppingListDetailsPageState extends State<ShoppingListDetailsPage> {
   static const units = ["un", "kg", "g", "L", "ml", "pacote", "caixa"];
 
   static const categories = [
-    "Outros",
-    "Alimentos",
-    "Bebidas",
-    "Higiene",
-    "Limpeza",
     "Hortifruti",
+    "Mercearia",
+    "Carnes e peixes",
     "Laticínios",
-    "Carnes",
+    "Padaria",
+    "Bebidas",
+    "Congelados",
+    "Higiene pessoal",
+    "Limpeza",
+    "Outros",
   ];
 
   // =====================================================
@@ -64,10 +70,220 @@ class _ShoppingListDetailsPageState extends State<ShoppingListDetailsPage> {
     final bloc = context.read<ShoppingBloc>();
 
     if (item == null) {
-      bloc.add(ShoppingItemAdded(listId: listId, item: result));
+      try {
+        final user = FirebaseAuth.instance.currentUser;
+        if (user == null) throw Exception("Usuário não autenticado.");
+        final existingProducts = await ProductsFirestore().getProducts(user.uid);
+        if (!mounted) return;
+        Product? existing;
+        for (final product in existingProducts) {
+          if (product.name.trim().toLowerCase() == result.name.trim().toLowerCase()) {
+            existing = product;
+            break;
+          }
+        }
+
+        String productId;
+        var productBrand = result.brand;
+        var productImageUrl = result.imageUrl;
+        if (existing != null) {
+          productId = existing.id;
+          productBrand = existing.brand;
+          productImageUrl = existing.imageUrl;
+        } else {
+          final now = DateTime.now();
+          final productReference = await FirebaseFirestore.instance
+              .collection("users")
+              .doc(user.uid)
+              .collection("products")
+              .add(Product(
+                id: "",
+                name: result.name,
+                category: result.category,
+                defaultUnit: result.unit,
+                createdAt: now,
+                updatedAt: now,
+              ).toMap());
+          productId = productReference.id;
+        }
+
+        bloc.add(ShoppingItemAdded(
+          listId: listId,
+          item: result.copyWith(
+            productId: productId,
+            brand: productBrand,
+            imageUrl: productImageUrl,
+          ),
+        ));
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Não foi possível salvar o produto no catálogo.")),
+        );
+      }
     } else {
       bloc.add(ShoppingItemUpdated(listId: listId, item: result));
     }
+  }
+
+  Future<void> _addFromCatalog(BuildContext context, ShoppingList list) async {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) throw Exception("Usuário não autenticado.");
+      final products = await ProductsFirestore().getProducts(user.uid);
+      if (!context.mounted) return;
+
+      if (products.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Seu catálogo ainda não possui produtos.")),
+        );
+        return;
+      }
+
+      final selected = await showDialog<Product>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text("Adicionar do catálogo"),
+          content: SizedBox(
+            width: 420,
+            height: 420,
+            child: ListView.separated(
+              shrinkWrap: true,
+              itemCount: products.length,
+              separatorBuilder: (_, __) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final product = products[index];
+                final priceAvailable = product.lastPaidPrice != null &&
+                    product.lastPaidUnit == product.defaultUnit;
+                return ListTile(
+                  leading: const Icon(Icons.inventory_2_outlined),
+                  title: Text(product.name),
+                  subtitle: Text(
+                    "${product.category} • ${product.defaultUnit}"
+                    "${priceAvailable ? " • Último preço: R\$ ${product.lastPaidPrice!.toStringAsFixed(2)}" : ""}",
+                  ),
+                  onTap: () => Navigator.pop(dialogContext, product),
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text("Cancelar"),
+            ),
+          ],
+        ),
+      );
+
+      if (selected == null || !mounted) return;
+      if (list.items.any((item) => item.productId == selected.id)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Este produto já está na lista.")),
+        );
+        return;
+      }
+
+      final useLastPrice = selected.lastPaidPrice != null &&
+          selected.lastPaidUnit == selected.defaultUnit;
+      context.read<ShoppingBloc>().add(
+        ShoppingItemAdded(
+          listId: list.id,
+          item: ShoppingItem(
+            id: DateTime.now().microsecondsSinceEpoch.toString(),
+            productId: selected.id,
+            brand: selected.brand,
+            imageUrl: selected.imageUrl,
+            name: selected.name,
+            quantity: 1,
+            unit: selected.defaultUnit,
+            unitPrice: useLastPrice ? selected.lastPaidPrice : null,
+            category: selected.category,
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Não foi possível consultar o catálogo.")),
+      );
+    }
+  }
+
+
+  Future<void> _manageReminder(BuildContext context, ShoppingList list) async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.notifications_active_outlined),
+              title: Text(list.reminderAt == null ? "Agendar lembrete" : "Alterar lembrete"),
+              onTap: () => Navigator.pop(sheetContext, "schedule"),
+            ),
+            if (list.reminderAt != null)
+              ListTile(
+                leading: const Icon(Icons.notifications_off_outlined),
+                title: const Text("Cancelar lembrete"),
+                onTap: () => Navigator.pop(sheetContext, "cancel"),
+              ),
+          ],
+        ),
+      ),
+    );
+
+    if (action == "cancel" && mounted) {
+      context.read<ShoppingBloc>().add(
+        ShoppingListUpdated(list.copyWith(clearReminder: true)),
+      );
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Lembrete removido da lista.")),
+      );
+      return;
+    }
+    if (action != "schedule" || !mounted) return;
+
+    final now = DateTime.now();
+    final initial = list.reminderAt != null && list.reminderAt!.isAfter(now)
+        ? list.reminderAt!
+        : now.add(const Duration(days: 1));
+    final date = await showDatePicker(
+      context: context,
+      initialDate: DateTime(initial.year, initial.month, initial.day),
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: DateTime(now.year + 5),
+      helpText: "Data do lembrete",
+    );
+    if (date == null || !mounted) return;
+
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(initial),
+      helpText: "Horário do lembrete",
+    );
+    if (time == null || !mounted) return;
+
+    final reminder = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      time.hour,
+      time.minute,
+    );
+    if (!reminder.isAfter(DateTime.now())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Escolha uma data e horário futuros.")),
+      );
+      return;
+    }
+
+    context.read<ShoppingBloc>().add(
+      ShoppingListUpdated(list.copyWith(reminderAt: reminder)),
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("Lembrete salvo na sua conta.")),
+    );
   }
 
   // =====================================================
@@ -288,6 +504,21 @@ class _ShoppingListDetailsPageState extends State<ShoppingListDetailsPage> {
               ),
             ),
             actions: [
+              IconButton(
+                tooltip: list.reminderAt == null ? "Agendar lembrete" : "Gerenciar lembrete",
+                onPressed: () => _manageReminder(context, list),
+                icon: Icon(
+                  list.reminderAt == null
+                      ? Icons.notifications_none_outlined
+                      : Icons.notifications_active,
+                  color: AppColors.primary,
+                ),
+              ),
+              IconButton(
+                tooltip: "Adicionar do catálogo",
+                onPressed: () => _addFromCatalog(context, list),
+                icon: const Icon(Icons.inventory_2_outlined, color: AppColors.primary),
+              ),
               IconButton(
                 tooltip: "Editar supermercado",
                 onPressed: () {

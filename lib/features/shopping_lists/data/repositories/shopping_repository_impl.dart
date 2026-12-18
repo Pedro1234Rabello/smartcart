@@ -56,6 +56,7 @@ class ShoppingRepositoryImpl implements ShoppingRepository {
     await _listsCollection.doc(shoppingList.id).update({
       "name": shoppingList.name,
       "supermarket": shoppingList.supermarket,
+      "reminderAt": shoppingList.reminderAt?.toIso8601String(),
     });
 
     debugPrint("REPOSITÓRIO: lista atualizada");

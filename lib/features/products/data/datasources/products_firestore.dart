@@ -158,7 +158,38 @@ class ProductsFirestore {
       }
     }
 
-    await _productsCollection(userId).doc(product.id).update(product.toMap());
+    final batch = _firestore.batch();
+    batch.update(_productsCollection(userId).doc(product.id), product.toMap());
+
+    final openLists = await _firestore
+        .collection("users")
+        .doc(userId)
+        .collection("shopping_lists")
+        .get();
+
+    for (final listDocument in openLists.docs) {
+      final data = listDocument.data();
+      final rawItems = data["items"] as List<dynamic>? ?? [];
+      var changed = false;
+      final updatedItems = rawItems.map((rawItem) {
+        if (rawItem is! Map) return rawItem;
+        final item = Map<String, dynamic>.from(rawItem);
+        if (item["productId"] == product.id) {
+          item["name"] = product.name;
+          item["category"] = product.category;
+          item["brand"] = product.brand;
+          item["imageUrl"] = product.imageUrl;
+          changed = true;
+        }
+        return item;
+      }).toList();
+
+      if (changed) {
+        batch.update(listDocument.reference, {"items": updatedItems});
+      }
+    }
+
+    await batch.commit();
   }
 
   // Excluir produto.

@@ -10,7 +10,7 @@ class AppColors {
   static const Color background = Color(0xFFF5F7F5);
   static const Color surface = Color(0xFFFFFFFF);
 
-  static const Color textPrimary = Color.fromARGB(255, 142, 172, 157);
+  static const Color textPrimary = Color(0xFF1F2D24);
   static const Color textSecondary = Color(0xFF758078);
 
   static const Color error = Color(0xFFD64545);

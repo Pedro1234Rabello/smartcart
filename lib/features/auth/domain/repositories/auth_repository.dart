@@ -22,5 +22,12 @@ abstract class AuthRepository {
     required String contentType,
   });
 
+  Future<AuthUser> updateDisplayName(String name);
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  });
+
   Future<void> signOut();
 }

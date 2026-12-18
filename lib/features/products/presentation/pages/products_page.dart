@@ -38,13 +38,15 @@ class _ProductsPageState extends State<ProductsPage> {
   bool _favoritesOnly = false;
 
   final List<String> _categories = const [
-    "Alimentos",
-    "Bebidas",
-    "Higiene",
-    "Limpeza",
     "Hortifruti",
+    "Mercearia",
+    "Carnes e peixes",
     "Laticínios",
-    "Carnes",
+    "Padaria",
+    "Bebidas",
+    "Congelados",
+    "Higiene pessoal",
+    "Limpeza",
     "Outros",
   ];
 

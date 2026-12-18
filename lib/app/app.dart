@@ -22,6 +22,8 @@ import "../features/settings/presentation/pages/profile_page.dart";
 import "../features/shopping_lists/presentation/pages/shopping_lists_page.dart";
 
 import "theme/app_theme.dart";
+import "theme/app_theme_controller.dart";
+import "../features/history/presentation/pages/history_page.dart";
 
 class SmartcartApp extends StatelessWidget {
   const SmartcartApp({super.key});
@@ -34,14 +36,17 @@ class SmartcartApp extends StatelessWidget {
         create: (context) =>
             AuthBloc(authRepository: context.read<AuthRepository>())
               ..add(AuthStarted()),
-        child: MaterialApp(
-          title: "SmartCart",
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.light,
-          darkTheme: AppTheme.dark,
-          themeMode: ThemeMode.system,
-          routes: {"/register": (_) => const RegisterPage()},
-          home: const AuthGate(),
+        child: AnimatedBuilder(
+          animation: AppThemeController.instance,
+          builder: (context, _) => MaterialApp(
+            title: "Smartcart",
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.light,
+            darkTheme: AppTheme.dark,
+            themeMode: AppThemeController.instance.themeMode,
+            routes: {"/register": (_) => const RegisterPage()},
+            home: const AuthGate(),
+          ),
         ),
       ),
     );
@@ -153,7 +158,7 @@ class _MainNavigationState extends State<MainNavigation> {
             },
           ),
 
-          const PlaceholderPage(title: "Histórico"),
+          const HistoryPage(),
           const ProfilePage(),
         ];
 

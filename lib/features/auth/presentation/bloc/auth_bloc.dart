@@ -19,6 +19,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthLoginRequested>(_onLoginRequested);
     on<AuthRegisterRequested>(_onRegisterRequested);
     on<AuthProfilePhotoUpdateRequested>(_onProfilePhotoUpdateRequested);
+    on<AuthDisplayNameUpdateRequested>(_onDisplayNameUpdateRequested);
+    on<AuthPasswordChangeRequested>(_onPasswordChangeRequested);
     on<AuthLogoutRequested>(_onLogoutRequested);
     on<AuthStatusChanged>(_onAuthStatusChanged);
   }
@@ -132,6 +134,66 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           errorMessage: "Não foi possível atualizar sua foto. Tente novamente.",
         ),
       );
+    }
+  }
+
+  Future<void> _onDisplayNameUpdateRequested(
+    AuthDisplayNameUpdateRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    final previousUser = state.user;
+    if (previousUser == null) return;
+    try {
+      final updatedUser = await _authRepository.updateDisplayName(event.name);
+      emit(AuthState(status: AuthStatus.authenticated, user: updatedUser));
+    } on FirebaseAuthException catch (error) {
+      emit(AuthState(
+        status: AuthStatus.authenticated,
+        user: previousUser,
+        errorMessage: _getErrorMessage(error.code),
+      ));
+    } catch (_) {
+      emit(AuthState(
+        status: AuthStatus.authenticated,
+        user: previousUser,
+        errorMessage: "Não foi possível atualizar o nome.",
+      ));
+    }
+  }
+
+  Future<void> _onPasswordChangeRequested(
+    AuthPasswordChangeRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    final currentUser = state.user;
+    if (currentUser == null) return;
+    try {
+      await _authRepository.changePassword(
+        currentPassword: event.currentPassword,
+        newPassword: event.newPassword,
+      );
+      emit(AuthState(
+        status: AuthStatus.authenticated,
+        user: currentUser,
+        successMessage: "Senha alterada com sucesso.",
+      ));
+    } on FirebaseAuthException catch (error) {
+      emit(AuthState(
+        status: AuthStatus.authenticated,
+        user: currentUser,
+        errorMessage: error.code == "wrong-password" ||
+                error.code == "invalid-credential"
+            ? "A senha atual está incorreta."
+            : error.code == "requires-recent-login"
+                ? "Por segurança, saia e entre novamente antes de alterar a senha."
+                : _getErrorMessage(error.code),
+      ));
+    } catch (_) {
+      emit(AuthState(
+        status: AuthStatus.authenticated,
+        user: currentUser,
+        errorMessage: "Não foi possível alterar a senha.",
+      ));
     }
   }
 

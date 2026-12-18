@@ -8,6 +8,7 @@ class ShoppingList extends Equatable {
   final String supermarket;
   final DateTime createdAt;
   final List<ShoppingItem> items;
+  final DateTime? reminderAt;
 
   const ShoppingList({
     required this.id,
@@ -15,6 +16,7 @@ class ShoppingList extends Equatable {
     this.supermarket = "",
     required this.createdAt,
     this.items = const [],
+    this.reminderAt,
   });
 
   double get estimatedTotal {
@@ -72,6 +74,8 @@ class ShoppingList extends Equatable {
     String? supermarket,
     DateTime? createdAt,
     List<ShoppingItem>? items,
+    DateTime? reminderAt,
+    bool clearReminder = false,
   }) {
     return ShoppingList(
       id: id ?? this.id,
@@ -79,6 +83,7 @@ class ShoppingList extends Equatable {
       supermarket: supermarket ?? this.supermarket,
       createdAt: createdAt ?? this.createdAt,
       items: items ?? this.items,
+      reminderAt: clearReminder ? null : reminderAt ?? this.reminderAt,
     );
   }
 
@@ -88,6 +93,7 @@ class ShoppingList extends Equatable {
       "supermarket": supermarket,
       "createdAt": createdAt.toIso8601String(),
       "items": items.map((item) => item.toMap()).toList(),
+      "reminderAt": reminderAt?.toIso8601String(),
     };
   }
 
@@ -105,9 +111,10 @@ class ShoppingList extends Equatable {
           .whereType<Map>()
           .map((item) => ShoppingItem.fromMap(Map<String, dynamic>.from(item)))
           .toList(),
+      reminderAt: DateTime.tryParse(map["reminderAt"]?.toString() ?? ""),
     );
   }
 
   @override
-  List<Object?> get props => [id, name, supermarket, createdAt, items];
+  List<Object?> get props => [id, name, supermarket, createdAt, items, reminderAt];
 }

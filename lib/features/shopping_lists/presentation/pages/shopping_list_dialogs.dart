@@ -232,7 +232,7 @@ class _ShoppingItemDialogState extends State<ShoppingItemDialog> {
     );
 
     _priceController = TextEditingController(
-      text: item?.unitPrice.toString() ?? "",
+      text: item?.unitPrice?.toString() ?? "",
     );
 
     _selectedUnit = widget.units.contains(item?.unit)
@@ -271,6 +271,10 @@ class _ShoppingItemDialogState extends State<ShoppingItemDialog> {
     if (quantity == null || quantity <= 0) {
       return "Informe uma quantidade válida.";
     }
+    if (["un", "pacote", "caixa"].contains(_selectedUnit) &&
+        quantity != quantity.truncateToDouble()) {
+      return "Use uma quantidade inteira para esta unidade.";
+    }
 
     return null;
   }
@@ -298,11 +302,14 @@ class _ShoppingItemDialogState extends State<ShoppingItemDialog> {
 
     final result = ShoppingItem(
       id: oldItem?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
+      productId: oldItem?.productId,
+      brand: oldItem?.brand,
+      imageUrl: oldItem?.imageUrl,
       name: _nameController.text.trim(),
       quantity: _parseNumber(_quantityController.text)!,
       unit: _selectedUnit,
       unitPrice: _priceController.text.trim().isEmpty
-          ? 0
+          ? null
           : _parseNumber(_priceController.text)!,
       category: _selectedCategory,
       isPurchased: oldItem?.isPurchased ?? false,
